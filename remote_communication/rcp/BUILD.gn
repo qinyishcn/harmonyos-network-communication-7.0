@@ -1,0 +1,300 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+
+import("//build/ohos.gni")
+import("//foundation/communication/remote_communication/remote_communication.gni")
+import("//build/config/components/ets_frontend/es2abc_config.gni")
+import("//build/config/components/ace_engine/ace_gen_obj.gni")
+
+
+action("build_ts_js") {
+  script = "//foundation/communication/remote_communication/rcp/build_ts_js.py"
+
+  outFile_Path = target_out_dir + "/" + current_cpu
+  args = [
+    "--dst-file",
+    rebase_path(target_out_dir + "/collaboration_rcp.js"),
+    "--module-path",
+    rebase_path("/foundation/communication/remote_communication/rcp"),
+    "--out-file",
+    rebase_path(outFile_Path + "/collaboration_rcp.js"),
+    "--out-filePath",
+    rebase_path(outFile_Path),
+    "--relative-path",
+    rebase_path("//", root_build_dir),
+  ]
+  outputs = [ target_out_dir + "/collaboration_rcp.js" ]
+}
+
+es2abc_gen_abc("gen_collaboration_rcp_abc") {
+  extra_visibility = [ ":*" ]
+  src_js = rebase_path(target_out_dir + "/collaboration_rcp.js")
+  dst_file = rebase_path(target_out_dir + "/collaboration_rcp.abc")
+  in_puts = [ target_out_dir + "/collaboration_rcp.js" ]
+  out_puts = [ target_out_dir + "/collaboration_rcp.abc" ]
+  extra_args = [ "--module" ]
+  extra_dependencies = [":build_ts_js"]
+}
+
+abc_output_path = get_label_info(":collaboration_rcp_abc", "target_out_dir")
+
+gen_obj("collaboration_rcp_js") {
+  input = "$target_out_dir/collaboration_rcp.js"
+  if (use_mac || use_mingw_win || use_ios || use_linux) {
+    xml_obj_path = abc_output_path + "/collaboration_rcp_js.c"
+  } else {
+    xml_obj_path = abc_output_path + "/collaboration_rcp_js.o"
+  }
+  output = xml_obj_path
+  snapshot_dep = [":build_ts_js"]
+}
+
+gen_obj("collaboration_rcp_abc") {
+  input = "$target_out_dir/collaboration_rcp.abc"
+  if (use_mac || use_mingw_win || use_ios || use_linux) {
+    xml_obj_path = abc_output_path + "/collaboration_rcp_abc.c"
+  } else {
+    xml_obj_path = abc_output_path + "/collaboration_rcp_abc.o"
+  }
+  output = xml_obj_path
+  snapshot_dep = [ ":gen_collaboration_rcp_abc" ]
+}
+
+collaboration_rcp_native_sources = [
+  "frameworks/native/rcp/src/request.cpp",
+  "frameworks/native/rcp/src/response.cpp",
+  "frameworks/native/rcp/src/configuration.cpp",
+  "frameworks/native/rcp/src/session.cpp",
+  "frameworks/native/rcp/src/ssl_utils.cpp",
+  "frameworks/native/rcp/src/http_session.cpp",
+  "frameworks/native/rcp/src/request_content.cpp",
+  "frameworks/native/rcp/src/cache/persistent/cache.cpp",
+  "frameworks/native/rcp/src/cache/persistent/file_system.cpp",
+  "frameworks/native/rcp/src/cache/persistent/folder_storage_serialization.cpp",
+  "frameworks/native/rcp/src/cache/persistent/folder_storage.cpp",
+  "frameworks/native/rcp/src/cache/persistent/hybrid_cache.cpp",
+  "frameworks/native/rcp/src/cache/persistent/lru_memory_cache.cpp",
+  "frameworks/native/rcp/src/cache/persistent/read_write_binary_file.cpp",
+  "frameworks/native/rcp/src/cache/persistent/write_through_storage.cpp",
+  "frameworks/native/rcp/src/cache/response/response_cache.cpp",
+  "frameworks/native/rcp/src/cache/response/response_serialization.cpp",
+  "frameworks/native/rcp/src/cache/async_response_cache.cpp",
+  "frameworks/native/rcp/src/curl/curl_request_content.cpp",
+  "frameworks/native/rcp/src/curl/curl_dns_rule.cpp",
+  "frameworks/native/rcp/src/curl/curl_headers.cpp",
+  "frameworks/native/rcp/src/curl/curl_error_convertor.cpp",
+  "frameworks/native/rcp/src/curl/curl_response_parser.cpp",
+  "frameworks/native/rcp/src/curl/curl_request_parser.cpp",
+  "frameworks/native/rcp/src/curl/curl_request_proxy.cpp",
+  "frameworks/native/rcp/src/curl/curl_configuration.cpp",
+  "frameworks/native/rcp/src/curl/epoll_multi_driver.cpp",
+  "frameworks/native/rcp/src/curl/epoll_request_handler.cpp",
+  "frameworks/native/rcp/src/http_options.cpp",
+  "frameworks/native/rcp/src/curl/curl_easy_helper.cpp",
+  "frameworks/native/rcp/src/curl/from_callback_request_body_provider.cpp",
+  "frameworks/native/rcp/src/curl/to_callback_response_body_recorder.cpp",
+  "frameworks/native/rcp/src/curl/to_simple_callback_response_body_recorder.cpp",
+  "frameworks/native/rcp/src/curl/to_memory_response_body_recorder.cpp",
+  "frameworks/native/rcp/src/curl/transfer_pause_state.cpp",
+  "frameworks/native/rcp/src/curl/progress_reporter.cpp",
+  "frameworks/native/rcp/src/curl/response_headers_handler.cpp",
+  "frameworks/native/rcp/src/data_recorder.cpp",
+  "frameworks/native/rcp/src/data_requester.cpp",
+  "utils/src/network_profiler_utils.cpp",
+  "utils/src/rcp_native_common_utils.cpp",
+  "utils/src/tlv_utils.cpp",
+  "utils/src/request_tracer.cpp",
+  "utils/src/rcp_error_utils.cpp",
+]
+
+collaboration_rcp_native_external_deps = [
+  "c_utils:utils",
+  "hilog:libhilog",
+  "hiprofiler:libnetwork_profiler",
+  "hitrace:hitrace_meter",
+  "netmanager_base:net_conn_manager_if",
+  "netmanager_base:net_security_config_if",
+  "netmanager_base:netsys_client",
+  "curl:curl_shared_http3",
+  "bounds_checking_function:libsec_shared",
+  "init:libbegetutil",
+  "json:nlohmann_json_static"
+]
+collaboration_rcp_native_include_dirs = [
+  "frameworks/native/rcp/include",
+  "frameworks/native/synchronization/include",
+  "interfaces/innerkits/include",
+  "utils/include",
+  "//third_party/json/include",
+]
+
+ohos_shared_library("rcp_dfx") {
+  sources = [
+    "utils/src/rcp_dfx.cpp",
+  ]
+  branch_protector_ret = "pac_ret"
+  include_dirs = [
+    "utils/include",
+  ]
+  external_deps =[
+    "hilog:libhilog",
+    "hisysevent:libhisysevent",
+    "hitrace:libhitracechain",
+    "netmanager_base:net_conn_manager_if",
+  ]
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+}
+
+ohos_shared_library("rcp_network_listener") {
+  sources = [
+    "frameworks/native/rcp/src/cellular_connection_callback.cpp",
+    "frameworks/native/rcp/src/default_network_listener.cpp",
+    "frameworks/native/rcp/src/system_proxy.cpp",
+    "frameworks/native/rcp/src/vpn_network_listener.cpp",
+  ]
+  branch_protector_ret = "pac_ret"
+  include_dirs = collaboration_rcp_native_include_dirs
+  deps = [ ":rcp_dfx" ]
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "netmanager_base:net_conn_manager_if",
+    "safwk:system_ability_fwk",
+    "common_event_service:cesfwk_innerkits",
+    "curl:curl_shared_http3"
+  ]
+  defines = [ "USE_NETMANAGER_PROXY" ]
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+}
+config("collaboration_rcp_native_public_config") {
+  visibility = [ ":*" ]
+  include_dirs = [
+    "interfaces/innerkits/include",
+    "utils/include",
+  ]
+}
+ohos_shared_library("collaboration_rcp_native") {
+  public_configs = [":collaboration_rcp_native_public_config"]
+  branch_protector_ret = "pac_ret"
+  sources = collaboration_rcp_native_sources
+  include_dirs = collaboration_rcp_native_include_dirs
+  deps = [
+    ":rcp_dfx",
+    ":rcp_network_listener",
+    ":rcp_external_deps",
+  ]
+  external_deps = collaboration_rcp_native_external_deps
+  if (network_communication_http_boringssl) {
+    external_deps += [
+      "netmanager_enhanced:ssl_boringssl",
+    ]
+    version_script = "rcp_native.map"
+  } else {
+    external_deps += [
+      "openssl:libcrypto_shared",
+      "openssl:libssl_shared",
+    ]
+  }
+  defines = [
+    "USE_ARES",
+    "USE_NETMANAGER_PROXY",
+  ]
+  if (is_ohos && is_standard_system && !is_arkui_x && product_name != "ohos-sdk") {
+    defines += [ "ENABLE_FFRT_IF_NOT_SDK" ]
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  if (defined(is_emulator) && is_emulator) {
+    defines += [ "EMULATOR" ]
+  }
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+  remove_configs = [ "//build/config/compiler:no_rtti" ]
+  cflags = [ "-frtti" ]
+}
+
+collaboration_rcp_napi_sources = [
+  "frameworks/js/napi/rcp/src/napi_callback_parser.cpp",
+  "frameworks/js/napi/rcp/src/napi_parser.cpp",
+  "frameworks/js/napi/rcp/src/napi_manager.cpp",
+  "frameworks/js/napi/rcp/src/collaboration_rcp.cpp",
+  "frameworks/js/napi/rcp/src/fetch_context.cpp",
+  "frameworks/js/napi/rcp/src/sendable_parser.cpp",
+  "frameworks/js/napi/rcp/src/session_context.cpp",
+  "frameworks/js/napi/rcp/src/napi_data_recorder.cpp",
+  "frameworks/js/napi/rcp/src/napi_data_requester.cpp",
+  "frameworks/js/napi/rcp/src/napi_response_cache.cpp",
+  "frameworks/js/napi/rcp/src/napi_cache_call_context.cpp",
+  "frameworks/js/napi/rcp/src/napi_cache_entities_parser.cpp",
+  "frameworks/js/napi/rcp/src/napi_cache_callback_context.cpp",
+  "utils/src/napi_utils.cpp"
+]
+collaboration_rcp_napi_deps = [
+  ":collaboration_rcp_native",
+  ":gen_obj_src_collaboration_rcp_abc",
+  ":gen_obj_src_collaboration_rcp_js",
+]
+collaboration_rcp_napi_external_deps = [
+  "hilog:libhilog",
+  "napi:ace_napi",
+  "netmanager_base:net_conn_manager_if",
+  "bounds_checking_function:libsec_shared",
+]
+collaboration_rcp_napi_include_dirs = [
+  "frameworks/js/napi/rcp/include",
+  "utils/include",
+] + collaboration_rcp_native_include_dirs
+ohos_source_set("collaboration_rcp_static") {
+  sources = collaboration_rcp_napi_sources
+  include_dirs = collaboration_rcp_napi_include_dirs
+  deps = collaboration_rcp_napi_deps
+  external_deps = collaboration_rcp_napi_external_deps
+  if (is_ohos && is_standard_system && !is_arkui_x && product_name != "ohos-sdk") {
+    defines = [ "ENABLE_FFRT_IF_NOT_SDK" ]
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+  remove_configs = [ "//build/config/compiler:no_rtti" ]
+  cflags = [ "-frtti" ]
+}
+
+ohos_shared_library("rcp") {
+  defines = [ "USE_ARES" ]
+  branch_protector_ret = "pac_ret"
+  deps = [ ":collaboration_rcp_static" ]
+  external_deps = [ "hilog:libhilog" ]
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+  relative_install_dir = "module/hms/collaboration"
+}
+
+ohos_shared_library("rcp_external_deps") {
+  sources = [
+    "utils/src/rcp_external_deps.cpp",
+  ]
+  branch_protector_ret = "pac_ret"
+  include_dirs = [
+    "utils/include",
+  ]
+  external_deps = [
+    "hilog:libhilog",
+    "bundle_framework:appexecfwk_base",
+    "bundle_framework:appexecfwk_core",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "c_utils:utils",
+    "ipc:ipc_single",
+  ]
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+}
+
+## Install prefer_cellular_regex_list.txt to /system/etc/prefer_cellular_regex_list.txt
+ohos_prebuilt_etc("prefer_cellular_regex_list") {
+  source = "./prefer_cellular_regex_list.txt"
+  install_enable = true
+  part_name = "remote_communication"
+  subsystem_name = "communication"
+}

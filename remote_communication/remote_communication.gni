@@ -1,0 +1,11 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+
+# args of module
+SUBSYSTEM_DIR = "//foundation/communication/remote_communication"
+RCP_DIR = "$SUBSYSTEM_DIR/rcp"
+BINARY_DIR = "$SUBSYSTEM_DIR/binary_deliver"
+
+
+declare_args() {
+  network_communication_http_boringssl = false
+}
