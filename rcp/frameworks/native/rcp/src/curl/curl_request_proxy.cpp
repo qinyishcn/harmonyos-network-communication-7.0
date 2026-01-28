@@ -157,8 +157,8 @@ int CurlRequestProxy::OnProgress(void *userdata, curl_off_t downloadTotal, curl_
                                  curl_off_t uploadTotal, curl_off_t uploadNow)
 {
     RCP_LOGD(
-        "Progress, downloadTotal: %{public}lld, downloadNow: %{public}lld, uploadTotal: %{public}lld, uploadNow: "
-        "%{public}lld",
+        "Progress, downloadTotal: %{public}" PRId64 ", downloadNow: %{public}" PRId64 ", uploadTotal: %{public}" PRId64 ", uploadNow: "
+        "%{public}" PRId64 ,
         downloadTotal, downloadNow, uploadTotal, uploadNow);
     auto resp = reinterpret_cast<Response *>(userdata);
     if (!resp) {

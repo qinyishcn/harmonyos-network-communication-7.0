@@ -374,10 +374,28 @@ VoidResult HybridCache::MetaData::Update(const SerializedMetaData &serialized)
 
 HybridCache::uint128_t HybridCache::MetaData::GetPriority() const
 {
-    static constexpr int BITS_IN_64BIT_LONG_VALUE = 32;
+    static constexpr int BITS_IN_64BIT_LONG_VALUE = 64;
     if (!expiredAt.has_value()) {
+#ifdef __SIZEOF_INT128__
         return priority_;
+#else
+        uint128_t result;
+        result.high = 0;
+        result.low = priority_;
+        return result;
+#endif
     }
+
+#ifdef __SIZEOF_INT128__
     return static_cast<uint128_t>(expiredAt.value().time_since_epoch().count()) << BITS_IN_64BIT_LONG_VALUE | priority_;
+#else
+    uint128_t result;
+    uint64_t expired_count = expiredAt.value().time_since_epoch().count();
+
+    result.high = expired_count;
+    result.low = priority_;
+
+    return result;
+#endif
 }
 } // namespace OHOS::NetStackExt::Rcp::Cache

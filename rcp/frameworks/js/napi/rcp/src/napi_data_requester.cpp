@@ -58,7 +58,7 @@ DataRequestResult NapiDataRequester::RequestData(size_t bytesRequested, long tim
         }
 
         if (currentRequestContext_->result.data.use_count() > 0) {
-            RCP_LOGD("Get %{public}u bytes to transfer. Abort flag set to %{public}d",
+            RCP_LOGD("Get %{public}zu bytes to transfer. Abort flag set to %{public}d",
                      currentRequestContext_->result.data->size(), currentRequestContext_->result.abort);
         } else {
             RCP_LOGD("Get no bytes to transfer. Abort flag set to %{public}d", currentRequestContext_->result.abort);
@@ -131,7 +131,7 @@ napi_value NapiDataRequester::ThenCallback(napi_env env, napi_callback_info info
         return NapiUtils::GetUndefined(env);
     }
 
-    RCP_LOGD("Get %{public}u bytes from user", length);
+    RCP_LOGD("Get %{public}zu bytes from user", length);
     auto s = std::make_shared<std::string>();
     s->append(reinterpret_cast<char *>(buffer), length);
     dataRequestContext->CallBack(DataRequestResult::CreatePositive(s));

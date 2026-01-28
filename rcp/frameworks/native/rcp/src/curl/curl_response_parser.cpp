@@ -229,7 +229,7 @@ void CurlResponseParser::GetExtendInfoFromCurl(CURL *curl, ExtendResponseInfo &e
         extendInfo->peer = CommonUtils::ToAnonymousIp(peer);
     }
 
-    auto dnsStatus = static_cast<long>(DNS_STATUS_GET_INIT);
+    auto dnsStatus = static_cast<long>(CURL_DNS_STATUS_GET_INIT);
     curl_easy_getinfo(curl, CURLINFO_DNS_STATUS, &dnsStatus);
     extendInfo->dnsStatus = dnsStatus;
 
@@ -512,7 +512,7 @@ void CurlResponseParser::DumpPerformTime(const std::shared_ptr<Response> &respon
     }
     AddTimeInfo(timeInfo, response);
     RCP_LOGI(
-        "id=%{public}s, httpVer:%{public}s, method:%{public}s, size:%{public}lld, statusCode: %{public}lld. %{public}s",
+        "id=%{public}s, httpVer:%{public}s, method:%{public}s, size:%{public}" PRId64 ", statusCode: %{public}" PRId64 ". %{public}s",
         request->GetId().c_str(), response->httpVersion_.c_str(), request->GetMethod().c_str(), size,
         static_cast<int64_t>(response->statusCode_), response->rcpExtendResponseInfo_.ToStringForSucLog().c_str());
 }

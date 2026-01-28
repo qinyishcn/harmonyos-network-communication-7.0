@@ -17,7 +17,7 @@ NapiDataRecorder::NapiDataRecorder(NapiUtils::CallJsFunctionAtNativeThreadContex
 void NapiDataRecorder::RecordData(const std::shared_ptr<std::string> &data,
                                   DeferredDataReceiveCallbackResultCallback deferredResultCallback, uint64_t threadId)
 {
-    RCP_LOGD("NapiDataRecorder called at native. Data length is: %{public}u", data->size());
+    RCP_LOGD("NapiDataRecorder called at native. Data length is: %{public}zu", data->size());
     currentReceiveContext_ = std::make_shared<DataRecordContext>(napiContext_, data, std::move(deferredResultCallback));
     if (CommonUtils::GetCurrentThreadId() == threadId) {
         NapiRecordData();

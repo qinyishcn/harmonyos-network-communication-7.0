@@ -103,9 +103,9 @@ size_t FromCallbackRequestBodyProvider::ProvideOutgoingData(char *buffer, size_t
         RCP_LOGD("Return 0 bytes of data to curl");
         return 0;
     }
-    RCP_LOGD("Return %{public}u bytes of data to curl", result.data->size());
+    RCP_LOGD("Return %{public}zu bytes of data to curl", result.data->size());
     if (bufferSize > std::numeric_limits<size_t>::max()) {
-        RCP_LOGE("bufferSize is too large, %{public}u", bufferSize);
+        RCP_LOGE("bufferSize is too large, %{public}zu", bufferSize);
         return CURL_READFUNC_ABORT;
     }
     auto toFill = std::min(bufferSize, result.data->size());
