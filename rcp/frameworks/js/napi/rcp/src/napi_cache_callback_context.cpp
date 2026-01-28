@@ -71,7 +71,7 @@ napi_status NapiCallbackContext::ResolveDeferred(napi_value resolution)
 
 napi_status NapiCallbackContext::RejectDeferred(Error errorCode, const std::string &errorMessage)
 {
-    RCP_LOGD("[CACHENAPICB] NapiCallbackContext.RejectDeferred %{public}lld %{public}s %{public}d", id_,
+    RCP_LOGD("[CACHENAPICB] NapiCallbackContext.RejectDeferred %{public}" PRId64 " %{public}s %{public}d", id_,
              errorMessage.c_str(), errorCode);
 
     auto napiError = CreateNapiRcpError(env, errorCode, CommonUtils::GetStringifiedRcpError(errorCode), errorMessage);

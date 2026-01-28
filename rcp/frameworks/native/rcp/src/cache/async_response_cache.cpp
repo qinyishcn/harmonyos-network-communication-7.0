@@ -148,7 +148,7 @@ void ResponseCacheGuard::Close(const VoidCallback &callback)
 }
 ResponseCacheGuard::~ResponseCacheGuard()
 {
-    RCP_LOGD("[RCG-%{private}s] ~ %{public}llu", id_.c_str(), queue_.get_task_cnt());
+    RCP_LOGD("[RCG-%{private}s] ~ %{public}" PRId64 , id_.c_str(), queue_.get_task_cnt());
 }
 
 template <typename T> static OperationResult<T> CreateCacheClosedError()

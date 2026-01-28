@@ -65,10 +65,10 @@ static void RcpPrintLog(const char *fmt, ...)
 
 #endif /* !defined(_WIN32) && !defined(__APPLE__) */
 
-#define RCP_LOGE(fmt, ...) (void)HILOG_ERROR(LOG_CORE, " " fmt, ##__VA_ARGS__)
+#define RCP_LOGE(fmt, ...) RCP_NATIVE_HILOG_PRINT(ERROR, fmt, ##__VA_ARGS__)
 
-#define RCP_LOGI(fmt, ...) (void)HILOG_INFO(LOG_CORE, " " fmt, ##__VA_ARGS__)
+#define RCP_LOGI(fmt, ...) RCP_NATIVE_HILOG_PRINT(INFO, fmt, ##__VA_ARGS__)
 
-#define RCP_LOGD(fmt, ...) (void)HILOG_ERROR(LOG_CORE, " " fmt, ##__VA_ARGS__)
+#define RCP_LOGD(fmt, ...) RCP_NATIVE_HILOG_PRINT(DEBUG, fmt, ##__VA_ARGS__)
 
 #endif /* REMOTE_COMMUNICATION_LOG_H */

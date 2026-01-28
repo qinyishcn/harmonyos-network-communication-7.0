@@ -64,11 +64,34 @@ private:
 
     bool isInitialized_ = false;
 
-#if defined(__SIZEOF_INT128__) && __SIZEOF_INT128__ == 16
+#ifdef __SIZEOF_INT128__
     typedef unsigned __int128 uint128_t;
 #else
-    typedef uint64_t uint128_t;  // 降级到64位
+    struct uint128_t {
+        uint64_t high;
+        uint64_t low;
+        
+        uint128_t() : high(0), low(0) {}
+        uint128_t(uint64_t h, uint64_t l) : high(h), low(l) {}
+        
+        bool operator==(const uint128_t& other) const {
+            return high == other.high && low == other.low;
+        }
+        
+        bool operator<(const uint128_t& other) const {
+            return (high < other.high) || 
+                (high == other.high && low < other.low);
+        }
+        
+        struct Hasher {
+            size_t operator()(const uint128_t& id) const {
+                return std::hash<uint64_t>()(id.high) ^ 
+                    (std::hash<uint64_t>()(id.low) << 1);
+            }
+        };
+    };
 #endif
+
     struct MetaData {
         MetaData() = default;
 
