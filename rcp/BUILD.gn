@@ -267,7 +267,7 @@ ohos_shared_library("rcp") {
   external_deps = [ "hilog:libhilog" ]
   subsystem_name = "communication"
   part_name = "remote_communication"
-  relative_install_dir = "module/collaboration"
+  relative_install_dir = "module/hms/collaboration"
 }
 
 ohos_shared_library("rcp_external_deps") {
