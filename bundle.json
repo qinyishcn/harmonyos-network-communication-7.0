@@ -76,7 +76,8 @@
       "sub_component": [
         "//foundation/communication/remote_communication/rcp:rcp",
         "//foundation/communication/remote_communication/rcp/frameworks/c/rcp:rcp_c",
-        "//foundation/communication/remote_communication/rcp:prefer_cellular_regex_list"
+        "//foundation/communication/remote_communication/rcp:prefer_cellular_regex_list",
+        "//foundation/communication/remote_communication/urpc:urpc"
       ],
       "inner_kits": [
           {
