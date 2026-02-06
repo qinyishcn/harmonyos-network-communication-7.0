@@ -87,7 +87,7 @@ namespace {
     
     static napi_value UrpcStubCancel(napi_env env, napi_callback_info info) {
         napi_get_cb_info(env, info, nullptr, nullptr, nullptr, nullptr);
-        const int64_t ERROR_CODE = 10079100999LL;
+        const int64_t ERROR_CODE = 1007910099LL;
         napi_value error = CreateBusinessError64(env, ERROR_CODE, "Urpc stub not found.");
         napi_throw(env, error);
         return nullptr;

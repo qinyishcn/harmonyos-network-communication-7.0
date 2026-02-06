@@ -1,6 +1,7 @@
 const ERROR_CODES = {
   PARAMETER_ERROR: 401,
-  STUB_NOT_FOUND: 10079100999n // BigInt for large number
+  STUB_NOT_FOUND: 10079100999n,
+  STUB_NOT_FOUND_CANCEL: 1007910099n
 } as const;
 
 class BusinessError extends Error {
@@ -28,7 +29,7 @@ class UrpcStub {
 
   cancel(): void {
     console.log('======= TS UrpcStubCancel =======');
-    throw new BusinessError(ERROR_CODES.STUB_NOT_FOUND, 'Urpc stub not found.');
+    throw new BusinessError(ERROR_CODES.STUB_NOT_FOUND_CANCEL, 'Urpc stub not found.');
   }
 
   destroy(): void {
