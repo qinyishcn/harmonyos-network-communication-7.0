@@ -74,9 +74,7 @@ ohos_shared_library("urpc") {
         "hilog:libhilog",
     ]
     
-    include_dirs = [
-        "//foundation/arkui/napi/interfaces/kits",
-    ]
+    include_dirs = []
     
     remove_configs = [ "//build/config/compiler:no_rtti" ]
     cflags = [ "-frtti" ]

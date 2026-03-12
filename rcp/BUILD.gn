@@ -124,7 +124,6 @@ collaboration_rcp_native_include_dirs = [
   "frameworks/native/synchronization/include",
   "interfaces/innerkits/include",
   "utils/include",
-  "//third_party/json/include",
 ]
 
 ohos_shared_library("rcp_dfx") {
@@ -186,6 +185,7 @@ ohos_shared_library("collaboration_rcp_native") {
     ":rcp_external_deps",
   ]
   external_deps = collaboration_rcp_native_external_deps
+  external_deps += [ "cares:c_ares" ]
   if (network_communication_http_boringssl) {
     external_deps += [
       "netmanager_enhanced:ssl_boringssl",
@@ -240,6 +240,7 @@ collaboration_rcp_napi_external_deps = [
   "napi:ace_napi",
   "netmanager_base:net_conn_manager_if",
   "bounds_checking_function:libsec_shared",
+  "json:nlohmann_json_static",
 ]
 collaboration_rcp_napi_include_dirs = [
   "frameworks/js/napi/rcp/include",
