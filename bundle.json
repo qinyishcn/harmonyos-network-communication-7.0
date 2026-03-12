@@ -60,7 +60,8 @@
         "libuv",
         "openssl",
         "bundle_framework",
-        "json"
+        "json",
+        "cares"
       ],
       "third_party": [
         "libbpf",
