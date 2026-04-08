@@ -62,7 +62,7 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
     └── src
 
 ### 产品配置
-以 RK3568 为例，编辑文件：vendor/hihope/rk3568/config.json
+以 UIS7885 为例，编辑文件：vendor/revoview/wukong100/config.json
 
 #### 添加配置示例：
 ```
@@ -583,7 +583,7 @@ ohos_shared_library("urpc") {
 
 1. 将当前仓库所有内容，放置在OH项目结构下的 `foundation/communication/remote_communication` 路径下
 2. 产品层需要增加新的子系统  
-   比如 rk3568 `vendor/hihope/rk3568/config.json` 中需要在 communication 子系统中，添加 `remote_communication`
+   比如 UIS7885 `vendor/revoview/wukong100/config.json` 中需要在 communication 子系统中，添加 `remote_communication`
 3. 编译工具需要添加能力, `developtools/syscap_codec/include/codec_config/syscap_define.h` 中，按照格式添加能力(需要定义枚举) `SystemCapability.Collaboration.RemoteCommunication`
 
 #### 相关仓
