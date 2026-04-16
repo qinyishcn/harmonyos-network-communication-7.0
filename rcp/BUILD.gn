@@ -99,6 +99,7 @@ collaboration_rcp_native_sources = [
   "frameworks/native/rcp/src/curl/curl_configuration.cpp",
   "frameworks/native/rcp/src/curl/epoll_multi_driver.cpp",
   "frameworks/native/rcp/src/curl/epoll_request_handler.cpp",
+  "frameworks/native/rcp/src/curl/cookie_repo_map.cpp",
   "frameworks/native/rcp/src/http_options.cpp",
   "frameworks/native/rcp/src/curl/curl_easy_helper.cpp",
   "frameworks/native/rcp/src/curl/from_callback_request_body_provider.cpp",

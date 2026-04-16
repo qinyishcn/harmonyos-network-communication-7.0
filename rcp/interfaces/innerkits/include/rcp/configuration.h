@@ -199,6 +199,7 @@ struct SecurityConfiguration {
     std::optional<TlsVersionRangeOptions> tlsRangeOptions;
     ServerAuthentication serverAuthentication;
     std::vector<CertificatePinning> certificatePinning;
+    std::vector<std::string> externCaPath;
 };
 
 enum class ProxyTunnelMode { AUTO, ALWAYS };
@@ -461,6 +462,12 @@ private:
     void SetOptionToSocket(int sock);
 };
 
+enum class ConnectionReusePolicy {
+    BALANCED,
+    FORBIDDEN,
+    NAIVE,
+};
+
 struct TransferConfiguration {
     bool autoRedirect = true;
     long maxAutoRedirects = 50;
@@ -473,6 +480,7 @@ struct TransferConfiguration {
     OpenSocketFunction openSocket;
     bool setDefaultHTTPHeaders = true;
     std::optional<TcpConfiguration> tcpConfiguration;
+    ConnectionReusePolicy connectionReusePolicy = ConnectionReusePolicy::NAIVE;
 };
 
 struct InfoToCollect {
@@ -485,6 +493,7 @@ struct InfoToCollect {
     bool outgoingSslData = false;
     bool srcAddr = false;
     bool dstAddr = false;
+    bool redirectCount = false;
 };
 
 struct TracingConfiguration {

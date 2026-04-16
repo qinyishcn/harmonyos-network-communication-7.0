@@ -15,6 +15,7 @@
 
 #include "rcp_error_utils.h"
 #include <unordered_map>
+#include "rcp/curl/curl_error_convertor.h"
 
 namespace OHOS::NetStackExt::CommonUtils {
 
@@ -40,6 +41,7 @@ static std::unordered_map<Error, const char *> errorMap = {
     {Error::CannotCreateDirectory, "Cannot create directory"},
     {Error::CellularCannotEstablishLink, "Cannot establish cellular link"},
     {Error::FileSystem, "File system IO error"},
+    {Error::ForbiddenCleartext, "Plaintext transmission is forbidden"},
 };
 
 const char *GetStringifiedRcpError(Error code)
@@ -57,4 +59,8 @@ bool IsRcpCode(uint32_t code)
     return find != errorMap.end();
 }
 
-} // namespace OHOS::NetStackExt::Rcp
+std::string ConvertErrorSToString(uint32_t errCode)
+{
+    return CurlErrorConvertor::GetErrorString(errCode);
+}
+} // namespace OHOS::NetStackExt::CommonUtils

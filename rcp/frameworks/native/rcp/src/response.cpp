@@ -160,6 +160,16 @@ void Response::SetResponseCallback(const ResponseCallback &responseCallback)
     responseCallback_ = responseCallback;
 }
 
+void Response::SetSessionType(const bool isDefaulSession)
+{
+    isDefaultSession_ = isDefaulSession;
+}
+
+bool Response::FromDefaultSession()
+{
+    return isDefaultSession_;
+}
+
 void Response::UpdateTimeoutTimer()
 {
     if (timeoutTimer_ && request_ && request_->IsValidTimeout()) {

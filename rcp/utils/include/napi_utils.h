@@ -49,6 +49,12 @@ napi_valuetype GetValueType(napi_env env, napi_value value);
 /* named property */
 bool HasNamedProperty(napi_env env, napi_value object, const std::string &propertyName);
 
+napi_value GetNamedProperty(napi_env env, napi_value object, const std::string &propertyName);
+
+void SetNamedProperty(napi_env env, napi_value object, const std::string &name, napi_value value);
+
+std::vector<std::string> GetPropertyNames(napi_env env, napi_value object);
+
 /* UINT32 */
 napi_value CreateUint32(napi_env env, uint32_t code);
 
@@ -71,36 +77,26 @@ int32_t GetInt32Property(napi_env env, napi_value object, const std::string &pro
 
 void SetInt32Property(napi_env env, napi_value object, const std::string &name, int32_t value);
 
-/* String UTF8 */
-napi_value CreateStringUtf8(napi_env env, const std::string &str);
-
-napi_value GetNamedProperty(napi_env env, napi_value object, const std::string &propertyName);
-
-std::string GetStringFromValueUtf8(napi_env env, napi_value value);
-
-void SetNamedProperty(napi_env env, napi_value object, const std::string &name, napi_value value);
-
-std::string GetStringPropertyUtf8(napi_env env, napi_value object, const std::string &propertyName);
-
-std::vector<std::string> GetPropertyNames(napi_env env, napi_value object);
-
-void SetStringPropertyUtf8(napi_env env, napi_value object, const std::string &name, const std::string &value);
-
 /* DOUBLE */
 napi_value CreateDouble(napi_env env, double code);
 
-napi_value GetBoolean(napi_env env, bool value);
-
 double GetDoubleFromValue(napi_env env, napi_value value);
-
-bool GetBooleanFromValue(napi_env env, napi_value value);
 
 double GetDoubleProperty(napi_env env, napi_value object, const std::string &propertyName);
 
+void SetDoubleProperty(napi_env env, napi_value object, const std::string &name, double value);
+
+/* String UTF8 */
+napi_value CreateStringUtf8(napi_env env, const std::string &str);
+
+std::string GetStringFromValueUtf8(napi_env env, napi_value value);
+
+std::string GetStringPropertyUtf8(napi_env env, napi_value object, const std::string &propertyName);
+
+void SetStringPropertyUtf8(napi_env env, napi_value object, const std::string &name, const std::string &value);
+
 /* array buffer */
 bool ValueIsArrayBuffer(napi_env env, napi_value value);
-
-void SetDoubleProperty(napi_env env, napi_value object, const std::string &name, double value);
 
 void *GetInfoFromArrayBufferValue(napi_env env, napi_value value, size_t &length);
 
@@ -145,8 +141,6 @@ private:
     bool isError_ = true;
 };
 
-void SetBooleanProperty(napi_env env, napi_value object, const std::string &name, bool value);
-
 NapiCallResult CallFunctionExt(napi_env env, napi_value recv, napi_value func, size_t argc, const napi_value *argv);
 
 napi_value CreateFunction(napi_env env, const std::string &name, napi_callback func, void *arg);
@@ -156,7 +150,14 @@ napi_ref CreateReference(napi_env env, napi_value callback);
 
 napi_value GetReference(napi_env env, napi_ref ref);
 
+/* boolean */
 bool GetBooleanProperty(napi_env env, napi_value object, const std::string &propertyName);
+
+void SetBooleanProperty(napi_env env, napi_value object, const std::string &name, bool value);
+
+napi_value GetBoolean(napi_env env, bool value);
+
+bool GetBooleanFromValue(napi_env env, napi_value value);
 
 /* define properties */
 void DefineProperties(napi_env env, napi_value object,

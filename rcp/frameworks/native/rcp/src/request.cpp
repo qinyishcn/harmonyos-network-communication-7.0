@@ -112,11 +112,21 @@ void Request::SetTransferRange(const TransferRange &range)
 
 void Request::AssociateData(const std::any &data)
 {
+    std::lock_guard lock(associatedDataMutex_);
     associatedData_ = data;
+}
+
+void Request::SetCookiesIdentifier(std::string &&identifier) {
+    cookieRepoIdentifier_ = identifier;
+}
+
+std::string &Request::GetCookieRepoIdent() {
+    return cookieRepoIdentifier_;
 }
 
 std::any Request::GetAssociatedData() const
 {
+    std::shared_lock lock(associatedDataMutex_);
     return associatedData_;
 }
 

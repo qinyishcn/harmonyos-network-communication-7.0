@@ -16,11 +16,14 @@
 #ifndef REMOTE_COMMUNICATION_ERROR_UTILS_H
 #define REMOTE_COMMUNICATION_ERROR_UTILS_H
 
+#include <string>
 #include "rcp/error.h"
 
 namespace OHOS::NetStackExt::CommonUtils {
 const char *GetStringifiedRcpError(Rcp::Error code);
 
 bool IsRcpCode(uint32_t code);
+
+std::string ConvertErrorSToString(uint32_t errCode);
 } // namespace OHOS::NetStackExt::CommonUtils
 #endif /* REMOTE_COMMUNICATION_ERROR_UTILS_H */

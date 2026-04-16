@@ -197,6 +197,22 @@ export namespace rcp {
     parseURL(url: string, base?: string | URL): URL;
   }
 
+  const enum BigIntMode {
+    DEFAULT = 0,
+    PARSE_AS_BIGINT = 1,
+    ALWAYS_PARSE_AS_BIGINT = 2,
+  }
+
+  interface ParseOptions {
+    bigIntMode: BigIntMode;
+  }
+
+  type Transformer = (this: Object, key: string, value: Object) => Object | undefined | null;
+
+  interface JsonNamespace {
+    parse: (text: string, reviver?: Transformer, options?: ParseOptions) => Object | null;
+  }
+
   interface URLNamespace {
     URL: URLClass;
   }
@@ -312,6 +328,14 @@ export namespace rcp {
     extractCookies(headers: ResponseHeaders): ResponseCookie[];
 
     getMaxAutoRedirects(): number;
+
+    parserAuthChallengeInfo(authChallengeInfo:string): AuthenticationChallengeInfo[];
+
+    cleanNativeDefaultSession(id: string): void;
+
+    setCookies(cookies: ResponseCookie[], identifier: string): Promise<undefined>;
+
+    getCookies(identifier: string): Promise<ResponseCookie[] | undefined>;
   }
 
   const nativeRcp = <NativeRcp>requireInternal('collaboration.rcp');
@@ -321,6 +345,7 @@ export namespace rcp {
   const fsNamespace = <FsNamespace>requireNapi('file.fs');
   const fileUriNamespace = <FileUriNamespace>requireNapi('file.fileuri');
   const hiAppEventNamespace = <HiAppEventNamespace>requireNapi('hiviewdfx.hiAppEvent');
+  const jsonNamespace = <JsonNamespace>requireNapi('util.json');
   if (!nativeRcp.isProcessorAdded()) {
     hiAppEventNamespace.addProcessorFromConfig('ha_app_event', 'SDK_OCG').then((processorId) => {
       logi(`success to add processor, processorId=${processorId}`);
@@ -351,7 +376,8 @@ export namespace rcp {
     | 'cannotConvertToUrl'
     | 'cannotOpenFile'
     | 'cannotCreateDirectory'
-    | 'requestIsCanceled';
+    | 'requestIsCanceled'
+    | 'invalidParameter';
 
   interface Range {
     min: number;
@@ -435,7 +461,8 @@ export namespace rcp {
     return lackNet;
   }
 
-  function writeEvent(transId: number, result: number, errCode: number, beginTime: number, err?: NapiError): void {
+  function writeEvent(transId: number, result: number, errCode: number, beginTime: number, err?: NapiError,
+                      apiName?: string): void {
     if (!nativeRcp.isProcessorAdded()) {
       return;
     }
@@ -453,7 +480,7 @@ export namespace rcp {
       name: 'api_exec_end',
       params: {
         trans_id: transId,
-        api_name: 'fetch',
+        api_name: apiName === undefined ? 'fetch' : apiName as string,
         sdk_name: 'RemoteCommunicationKit',
         begin_time: beginTime,
         end_time: nativeRcp.getCurrentClockTimeMs(),
@@ -465,7 +492,7 @@ export namespace rcp {
     if (err?.extendInfo) {
       event.params = {
         trans_id: transId,
-        api_name: 'fetch',
+        api_name: apiName === undefined ? 'fetch' : apiName as string,
         sdk_name: 'RemoteCommunicationKit',
         begin_time: beginTime,
         end_time: nativeRcp.getCurrentClockTimeMs(),
@@ -489,6 +516,7 @@ export namespace rcp {
     outgoingSslData?: boolean;
     srcAddr?: boolean;
     dstAddr?: boolean;
+    redirectCount?: boolean;
   }
 
   export type URLOrString = URL | string;
@@ -567,6 +595,8 @@ export namespace rcp {
 
   export type ServiceType = 'default';
 
+  export type ConnectionReusePolicy = 'balanced' | 'forbidden' | 'naive';
+
   export interface PausePolicy {
     receiving?: ReceivingPausePolicy;
     sending?: SendingPausePolicy;
@@ -607,6 +637,151 @@ export namespace rcp {
     keepIntervalSec?: number;
   }
 
+  export class CookieRepository {
+    private readonly _identifier: string;
+    private readonly _defaultSession: DefaultSession;
+
+    constructor(identifier?: string) {
+      if (identifier === undefined || identifier === null || identifier === '') {
+        identifier = 'default';
+      } else {
+        for (let c of (identifier as string)) {
+          const reg = new RegExp('[a-zA-Z0-9_]');
+          if (!reg.test(c)) {
+            throw nativeRcp.getError('invalidParameter');
+          }
+        }
+      }
+      this._identifier = identifier as string;
+      this._defaultSession = getDefaultSession();
+    }
+
+    static create(identifier?: string) : CookieRepository {
+      return new CookieRepository(identifier);
+    }
+
+    async setCookies(cookies: ResponseCookie | ResponseCookie[]) : Promise<void> {
+      if (!cookies) {
+        return Promise.resolve();
+      }
+      let cookiesToSet: ResponseCookie[] = [];
+      if (Array.isArray(cookies)) {
+        cookiesToSet = cookies as ResponseCookie[];
+      } else {
+        cookiesToSet.push(cookies as ResponseCookie);
+      }
+      cookiesToSet.forEach((cookie: ResponseCookie) => {
+        if (cookie.domain === undefined || cookie.domain === null || cookie.domain === '') {
+          throw nativeRcp.getError('invalidParameter');
+        }
+        if (cookie.maxAge !== undefined && cookie.maxAge !== null) {
+          const now = Date.now() / 1000;
+          cookie.expires = (Math.floor(now) + (cookie.maxAge as number)).toString();
+        } else if (cookie.expires !== undefined && cookie.expires !== null && cookie.expires !== '') {
+          if (!cookie.expires.endsWith('GMT')) {
+            throw nativeRcp.getError('invalidParameter');
+          }
+          const expires = Date.parse(cookie.expires as string);
+          if (Number.isNaN(expires)) {
+            throw nativeRcp.getError('invalidParameter');
+          }
+          cookie.expires = Math.floor(expires / 1000).toString();
+        }
+      });
+      return nativeRcp.setCookies(cookiesToSet, this._identifier).then((_: undefined): void => {
+        return;
+      }).catch((e: Error): void => {
+        throw e;
+      });
+    }
+
+    async getAllCookies(): Promise<ResponseCookie[]> {
+      return nativeRcp.getCookies(this._identifier).then((cookies: ResponseCookie[] | undefined): ResponseCookie[] => {
+        if (cookies === undefined) {
+          return [] as ResponseCookie[];
+        }
+        (cookies as ResponseCookie[]).forEach((cookie, _) => {
+          this.convertExpiresToGmt(cookie);
+        })
+        return cookies as ResponseCookie[];
+      });
+    }
+
+    private convertExpiresToGmt(cookie: ResponseCookie): void {
+      const timestampStr = cookie.expires;
+      if (timestampStr === '0') {
+        cookie.expires = undefined;
+      } else {
+        const timestamp = parseInt(timestampStr, 10);
+        if (!isNaN(timestamp)) {
+          try {
+            const date = new Date(timestamp * 1000);
+            cookie.expires = date.toUTCString();
+          } catch (e) {
+            loge('cookie expires cannot be converted to the GMT format' + JSON.stringify(e));
+          }
+        } else {
+          loge('cookie expires cannot be parse to number');
+        }
+      }
+    }
+
+    checkCookieByUrl(url: URL, cookie: ResponseCookie): boolean {
+      if (!cookie.domain) {
+        return false;
+      }
+      let domain: string = cookie.domain as string;
+      if (domain.startsWith('.')) {
+        domain = domain.substring(1);
+      }
+      const pathMatch = typeof cookie.path !== 'string' || url.pathname.startsWith(cookie.path as string);
+      if (url.hostname.endsWith(domain) && pathMatch) {
+        return !(cookie.isSecure === true && !url.href.startsWith('https'));
+      }
+      return false;
+    }
+
+    async getCookiesByUrl(url: URL) : Promise<ResponseCookie[]> {
+      if (url == null) {
+        return Promise.resolve([] as ResponseCookie[]);
+      }
+      return this.getAllCookies().then((resCookies: ResponseCookie[]): ResponseCookie[] => {
+        return resCookies.filter((cookie, _) => {
+          return this.checkCookieByUrl(url, cookie);
+        });
+      });
+    }
+
+    async deleteCookies(cookies?: ResponseCookie | ResponseCookie[]) : Promise<void> {
+      if (cookies === undefined || cookies === null) {
+        cookies = await this.getAllCookies();
+      }
+      if (Array.isArray(cookies)) {
+        if ((cookies as ResponseCookie[]).length === 0) {
+          return Promise.resolve();
+        }
+        (cookies as ResponseCookie[]).forEach((cookie, _) => {
+          cookie.expires = undefined;
+          cookie.maxAge = -1;
+        })
+      } else if (cookies) {
+        (cookies as ResponseCookie).expires = undefined;
+        (cookies as ResponseCookie).maxAge = -1;
+        const temp = [cookies];
+        cookies = temp;
+      }
+      return this.setCookies(cookies as ResponseCookie[]);
+    }
+
+    async deleteCookiesByUrl(url: URL) : Promise<void> {
+      return this.deleteCookies(await this.getCookiesByUrl(url));
+    }
+
+    get identifier() : string {
+      return this._identifier;
+    }
+  }
+
   export interface TransferConfiguration {
     autoRedirect?: boolean;
     maxAutoRedirects?: number;
@@ -617,6 +792,7 @@ export namespace rcp {
     pausePolicy?: PausePolicy;
     setDefaultHTTPHeaders?: boolean;
     tcp?: TcpConfiguration;
+    connectionReusePolicy?: ConnectionReusePolicy;
   }
 
   export interface TracingConfiguration {
@@ -716,6 +892,11 @@ export namespace rcp {
     cipherSuite?: CipherSuite[];
   }
 
+  export type AuthenticationChallengeInfo = Record<string, string>;
+
+  export type OnAuthenticationChallenge = (info: AuthenticationChallengeInfo[], response: Response, 
+      challengeCount: number) => ServerAuthentication | null;
+
   export interface SecurityConfiguration {
     remoteValidation?: 'system' | 'skip' | CertificateAuthority | ValidationCallback;
     certificate?: ClientCertificate;
@@ -723,6 +904,7 @@ export namespace rcp {
     tlsRange?: TlsVersionRangeOptions;
     serverAuthentication?: ServerAuthentication;
     certificatePinning?: CertificatePinning | CertificatePinning[];
+    challenge?: OnAuthenticationChallenge;
   }
 
   function tlsRangeValid(request: Request): void {
@@ -857,6 +1039,7 @@ export namespace rcp {
     private readonly originalUrl: URLOrString;
     private urlWasParsed: boolean;
     originalRequest?: Request;
+    originalSession?: HttpSession;
 
     cloneUrl(baseUrl?: URLOrString): Request {
       const cloneUrl = this.urlWasParsed ? this._url.href : combineURLs(this.originalUrl, baseUrl);
@@ -979,7 +1162,7 @@ export namespace rcp {
 
     toString(): string | null;
 
-    toJSON(): object | null;
+    toJSON(options?: ParseOptions): object | null;
   }
 
   export interface ResponseSendable {
@@ -1046,10 +1229,14 @@ export namespace rcp {
       }
     }
 
-    toJSON(): object | null {
+    toJSON(options?: ParseOptions): object | null {
       try {
         const str = this.toString();
-        return str ? (JSON.parse(str) as object) : null;
+        if (options) {
+          return str ? (jsonNamespace.parse(str, undefined, options) as object) : null;
+        } else {
+          return str ? (JSON.parse(str) as object) : null;
+        }
       } catch (e) {
         loge('Parse body to JSON error ' + JSON.stringify(e));
         return null;
@@ -1066,7 +1253,8 @@ export namespace rcp {
     | 'sslDataIn'
     | 'sslDataOut'
     | 'srcAddr'
-    | 'dstAddr';
+    | 'dstAddr'
+    | 'redirectCount';
 
   function validationCallbackWrapper(userCallback: ValidationCallback): ValidationCallback {
     return async (context: ValidationContext) => {
@@ -1127,6 +1315,32 @@ export namespace rcp {
     [k: string]: string | undefined;
   };
 
+  export interface DefaultSession {
+    fetch(request: Request): Promise<Response>;
+
+    fetchForSendable(request: Request): Promise<ResponseSendable>;
+
+    get(url: URLOrString, destination?: ResponseBodyDestination): Promise<Response>;
+
+    post(url: URLOrString, content?: RequestContent, destination?: ResponseBodyDestination): Promise<Response>;
+
+    put(url: URLOrString, content?: RequestContent, destination?: ResponseBodyDestination): Promise<Response>;
+
+    downloadToFile(url: URLOrString, downloadTo: DownloadToFile): Promise<Response>;
+
+    uploadFromFile(url: URLOrString, uploadFrom: UploadFromFile): Promise<Response>;
+
+    downloadToStream(url: URLOrString, downloadTo: DownloadToStream): Promise<Response>;
+
+    uploadFromStream(url: URLOrString, uploadFrom: UploadFromStream): Promise<Response>;
+
+    head(url: URLOrString): Promise<Response>;
+
+    delete(url: URLOrString): Promise<Response>;
+
+    cancel(requestToCancel?: Request | Request[]): void;
+  }
+
   export interface Session {
     readonly id: string;
 
@@ -1172,11 +1386,31 @@ export namespace rcp {
     if (keys.length >= maxSessionNumber) {
       throw nativeRcp.getError('sessionComesMaxSize');
     }
-    const session = new HttpSession(sessionConfiguration);
+    const session = new HttpSession(false, sessionConfiguration);
     sessions[session.id] = session;
     keys = Object.keys(sessions);
     logi('session list: ' + JSON.stringify(keys) + ' after create: ' + this.id);
     return session;
+  }
+
+  // @ts-ignore
+  let weakRefDefaultSession: WeakRef<HttpSession> | undefined;
+  // @ts-ignore
+  const finalizationRegistry = new FinalizationRegistry<string>((sessionId) => {
+    logi('finalizationRegistry default session clean id: ' + sessionId);
+    nativeRcp.cleanNativeDefaultSession(sessionId);
+  });
+
+  export function getDefaultSession(): DefaultSession {
+    let defaultSession  = weakRefDefaultSession?.deref();
+    if (!defaultSession) {
+      logi('getDefaultSession init weakRefDefaultSession');
+      defaultSession = new HttpSession(true);
+      // @ts-ignore
+      weakRefDefaultSession = new WeakRef<HttpSession>(defaultSession);
+      finalizationRegistry.register(defaultSession, defaultSession.id);
+    }
+    return defaultSession;
   }
 
   interface RequestMap {
@@ -1494,7 +1728,8 @@ export namespace rcp {
         !!request.configuration?.tracing?.infoToCollect?.incomingSslData ||
         !!request.configuration?.tracing?.infoToCollect?.outgoingSslData ||
         !!request.configuration?.tracing?.infoToCollect?.srcAddr ||
-        !!request.configuration?.tracing?.infoToCollect?.dstAddr;
+        !!request.configuration?.tracing?.infoToCollect?.dstAddr ||
+        !!request.configuration?.tracing?.infoToCollect?.redirectCount;
     }
   }
 
@@ -1696,6 +1931,71 @@ export namespace rcp {
     }
   }
 
+  class AuthenticateParser {
+    static parse(authenticateInfo?: string | string[]): AuthenticationChallengeInfo[] {
+      let challenges: AuthenticationChallengeInfo[] = [] as AuthenticationChallengeInfo[];
+      if (!authenticateInfo) {
+        return challenges;
+      }
+      let authInfos: string[] = [] as string[];
+      if (Array.isArray(authenticateInfo)) {
+        authInfos = authenticateInfo as string[];
+      } else {
+        authInfos.push(authenticateInfo as string)
+      }
+      // Process each authentication string
+      for (let i = 0; i < authInfos.length; ++i) {
+        // Skip invalid or empty strings
+        const authTrim = authInfos[i].trim();
+        if (typeof authTrim !== 'string' || !authTrim) {
+          continue;
+        }
+        challenges.push(...nativeRcp.parserAuthChallengeInfo(authTrim));
+      }
+      return challenges;
+    }
+  }
+
+  class AuthChallengeInterceptor implements Interceptor {
+    async intercept(context: RequestContext, next: RequestHandler): Promise<Response> {
+      let response = next.handle(context);
+      let authChallengeCount = 0;
+      return this.authChallengeResponse(response, authChallengeCount, context, next);
+    }
+
+    async authChallengeResponse(promise: Promise<Response>, authChallengeCount:number, context: RequestContext,
+      next: RequestHandler): Promise<Response> {
+      let response = await promise;
+      if (response.statusCode !== 401) {
+        return promise;
+      }
+      if (response.headers['www-authenticate'] !== undefined &&
+          response.request?.configuration?.security?.challenge !== undefined &&
+          response.request?.configuration?.security?.challenge !== null) {
+        const authChallengeInfo : AuthenticationChallengeInfo[] = 
+          AuthenticateParser.parse(response.headers['www-authenticate']);
+        authChallengeCount++;
+        const authCredential = 
+          response.request?.configuration?.security?.challenge(authChallengeInfo, response, authChallengeCount);
+        if (authCredential === null || authCredential === undefined) {
+          return promise;
+        }
+        if (!context.request.configuration.security.serverAuthentication) {
+          context.request.configuration.security.serverAuthentication = {
+            credential: {
+              username:'',
+              password:''
+            },
+          };
+        }
+        context.request.configuration.security.serverAuthentication = authCredential;
+        let authChallengeResponse = next.handle(context);
+        return this.authChallengeResponse(authChallengeResponse, authChallengeCount, context, next);
+      }
+      return promise;
+    }
+  }
+
   class SessionBaseHandler implements RequestHandler {
     private readonly session: HttpSession;
 
@@ -1730,9 +2030,12 @@ export namespace rcp {
     private readonly handler: RequestHandler;
     readonly id: string = nativeRcp.generateSessionId();
     readonly configuration: SessionConfiguration | undefined;
+    readonly isDefaultSession: boolean;
+    private readonly _cookiesIdentifier: string;
 
     private createHandlersChain(interceptors?: Interceptor[]): RequestHandler {
-      let prevHandler = new InterceptorBasedHandler(new cacheUsage.CacheInterceptor(), new SessionBaseHandler(this));
+      let prevHandler = new InterceptorBasedHandler(new AuthChallengeInterceptor(), new SessionBaseHandler(this));
+      prevHandler = new InterceptorBasedHandler(new cacheUsage.CacheInterceptor(), prevHandler);
       prevHandler = new InterceptorBasedHandler(new cacheUsage.CacheRedirectInterceptor(), prevHandler);
 
       for (const interceptor of (interceptors || []).slice().reverse()) {
@@ -1783,6 +2086,10 @@ export namespace rcp {
 
       copy.transferRange = deepCopy(request.transferRange);
       copy.originalRequest = request;
+
+      if (this.isDefaultSession) {
+        copy.originalSession = this;
+      }
       return copy;
     }
 
@@ -2204,19 +2511,52 @@ export namespace rcp {
       }
     }
 
+    changeErrorCode(requestToProcess: Request, validateResponsePromise: Promise<Response>): Promise<Response> {
+      if (this.isDefaultSession) {
+        return validateResponsePromise.then(((resp: Response): Response => {
+          resp.request.originalSession = undefined;
+          requestToProcess.originalSession = undefined;
+          return resp;
+        })).catch((e): Response => {
+          requestToProcess.originalSession = undefined;
+          if (e.code === 401) {
+            throw nativeRcp.getError('invalidParameter');
+          }
+          throw e;
+        });
+      } else {
+        return validateResponsePromise;
+      }
+    }
+
+    writeEventForRequest(requestToProcess: Request): void {
+      const beginTime = nativeRcp.getCurrentClockTimeMs();
+      if (requestToProcess.cacheControl) {
+        const transferId = g_transferId;
+        ++g_transferId;
+        writeEvent(transferId, 0, 0, beginTime, undefined, 'cacheControl');
+      }
+      if (this.configuration?.cookieRepository) {
+        const transferId = g_transferId;
+        ++g_transferId;
+        writeEvent(transferId, 0, 0, beginTime, undefined, 'cookiesStorage');
+      }
+    }
+
     fetch(request: Request): Promise<Response> {
       if (!permissionGranted) {
         throw nativeRcp.getError('permissionDenied');
       }
       const requestToProcess = this.combineRequestAndSessionData(request);
+      this.writeEventForRequest(requestToProcess);
 
-      const promise = this.handler.handle({
+      let promise = this.handler.handle({
         request: requestToProcess,
         session: this,
       });
 
       const validateResponse = requestToProcess.configuration?.processing?.validateResponse;
-      return checkResponse(promise, validateResponse);
+      return this.changeErrorCode(requestToProcess, checkResponse(promise, validateResponse));
     }
 
     fetchForSendable(request: Request): Promise<ResponseSendable> {
@@ -2289,7 +2629,13 @@ export namespace rcp {
     }
 
     private cancelAllRequest(): void {
-      nativeRcp.cancelSession(this);
+      if (this.cookiesIdentifier) {
+        for (let k in this.requests) {
+          this.cancelSingleRequest(this.requests[k]);
+        }
+      } else {
+        nativeRcp.cancelSession(this);
+      }
       let onCanceled = this.configuration?.sessionListener?.onCanceled;
       if (onCanceled) {
         onCanceled();
@@ -2307,14 +2653,22 @@ export namespace rcp {
     }
 
     cancel(requestToCancel?: Request | Request[]): void {
-      if (!requestToCancel) {
-        return this.cancelAllRequest();
-      }
-      if (requestToCancel instanceof Request) {
-        return this.cancelSingleRequest(requestToCancel);
-      }
-      if (Array.isArray(requestToCancel)) {
-        requestToCancel.forEach((requestToCancel) => this.cancelSingleRequest(requestToCancel));
+      try {
+        if (!requestToCancel) {
+          return this.cancelAllRequest();
+        }
+        if (requestToCancel instanceof Request) {
+          return this.cancelSingleRequest(requestToCancel);
+        }
+        if (Array.isArray(requestToCancel)) {
+          requestToCancel.forEach((requestToCancel) => this.cancelSingleRequest(requestToCancel));
+        }
+      } catch (e) {
+        let err = e as NapiError;
+        if (this.isDefaultSession && err.code === 401) {
+          throw nativeRcp.getError('invalidParameter');
+        }
+        throw err;
       }
     }
 
@@ -2333,12 +2687,20 @@ export namespace rcp {
       }
     }
 
-    constructor(configuration?: SessionConfiguration) {
+    get cookiesIdentifier(): string {
+      return this._cookiesIdentifier;
+    }
+
+    constructor(isDefault: boolean, configuration?: SessionConfiguration) {
       checkSessionConfig(configuration);
       this.requests = {};
       this.fetchId = 0;
       this.configuration = configuration;
       this.handler = this.createHandlersChain(configuration?.interceptors);
+      this.isDefaultSession = isDefault;
+      if (typeof configuration?.cookieRepository?.identifier === 'string') {
+        this._cookiesIdentifier = configuration?.cookieRepository?.identifier as string;
+      }
       nativeRcp.bindToNativeSession(this);
     }
   }
@@ -2402,6 +2764,7 @@ export namespace rcp {
 
     sessionListener?: SessionListener;
     connectionConfiguration?: ConnectionConfiguration;
+    cookieRepository?: CookieRepository;
   }
 
   // Ts can register a constructor to native Napi

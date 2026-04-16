@@ -40,11 +40,15 @@ public:
 #endif
     void NotifyNewModuleCreated();
     void NotifyNewSession(const std::shared_ptr<SessionContext> &sessionContext);
+    void NotifyNewDefaultSession(const std::string &sessionId,
+                                 const std::shared_ptr<Session> &defaultSession);
     [[nodiscard]] uint32_t NotifyFetch(const std::string &fetchId, napi_value requestNapi,
                                        std::shared_ptr<FetchContext> &fetchContext);
     void NotifyCancel(const std::string &sessionId);
-    void NotifyCancel(const std::string &sessionId, const std::string &requestId);
+    void NotifyCancel(const std::string &sessionId, const std::string &requestId,
+                      const std::shared_ptr<Session> &session);
     void NotifyClose(const std::string &sessionId);
+    void NotifyCloseByDefaultSession(const std::string &sessionId);
     void NotifyRequestDone(const std::string &fetchId);
     bool IsRequestDoneOrRejected(const std::string &fetchId);
 
@@ -58,6 +62,7 @@ private:
     [[nodiscard]] static std::string MakePromiseIdPrefix(const std::string &session, const std::string &requestId);
 
     std::unordered_map<std::string, std::shared_ptr<SessionContext>> sessionMap_;
+    std::unordered_map<std::string, std::shared_ptr<Session>> defaultSessionMap_;
     std::unordered_map<std::string, std::shared_ptr<FetchContext>> fetchMap_;
 
     explicit NapiManager(napi_env env);

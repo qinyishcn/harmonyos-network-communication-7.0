@@ -89,6 +89,7 @@ private:
     [[nodiscard]] static uint32_t SetPriorityTlsOptions(CURL *curl, const std::shared_ptr<Response> &response);
     [[nodiscard]] static uint32_t SetProxyTlsRangeOptions(CURL *curl, const std::shared_ptr<Response> &response);
     [[nodiscard]] static uint32_t SetPriorityProxyTlsOptions(CURL *curl, const std::shared_ptr<Response> &response);
+    [[nodiscard]] static uint32_t SetHTTP3Support(CURL *curl, const std::shared_ptr<Request> &request);
 
 #ifndef NODE_RCP
 

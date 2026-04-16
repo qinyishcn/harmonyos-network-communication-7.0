@@ -32,6 +32,8 @@ typedef enum RcpErrorCode {
     RCP_CODE_INVALID_PARAM = 401,
     /** Out of memory. */
     RCP_CODE_NO_MEMORY = 1007900027,
+    /** Parameter error. */
+    RCP_CODE_PARAM_ERR = 1007900401,
     /** Request is canceled. */
     RCP_CODE_REQUEST_CANCELED = 1007900992,
     /** Session is closed or invalid. */

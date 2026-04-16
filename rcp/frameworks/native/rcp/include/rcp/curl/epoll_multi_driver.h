@@ -26,6 +26,7 @@
 #include "timeout_timer.h"
 #include "rcp/connection_configuration.h"
 #include "transfer_callbacks.h"
+#include "cookie_repo_map.h"
 
 namespace OHOS::NetStackExt::Rcp {
 
@@ -35,13 +36,15 @@ class AbortRequestTask;
 class CancelRequestTask;
 class ResumeSendingRequestTask;
 class ResumeReceivingRequestTask;
+class SetCookiesTask;
+class GetCookiesTask;
 
 class EpollMultiDriver {
 public:
     EpollMultiDriver() = delete;
     explicit EpollMultiDriver(const std::shared_ptr<Synchronization::ManualResetEvent> &stop,
                               const std::shared_ptr<Synchronization::ThreadSafeStorage<RequestTask>> &incomingQueue,
-                              const ConnectionConfiguration &connectionConfig);
+                              const ConnectionConfiguration &connectionConfig, bool isDefaultSession = false);
     ~EpollMultiDriver();
 
     // Returns false if stop is requested
@@ -60,6 +63,8 @@ private:
     };
 
     void FlushCallback();
+    void SetCookies(const SetCookiesTask &setCookiesTask);
+    void GetCookies(const GetCookiesTask &getCookiesTask);
     void ClearUnStartedRequests();
     void AbortCallback(const AbortRequestTask &abortRequest);
     void CancelCallback(const CancelRequestTask &cancellationRequest);
@@ -94,7 +99,9 @@ private:
     CURLM *multi_ = nullptr;
     // Number of running handles
     int still_running = 0;
-
+    std::unique_ptr<CookieRepoMap> cookieMap_;
+    std::chrono::steady_clock::time_point cookieFlushTime_;
+    static inline const auto cookieFlushInterval_ = std::chrono::seconds(30);
     std::unordered_map<TransferId, std::shared_ptr<DoRequestTask>> knownTransfers_;
     std::unordered_map<CURL *, std::shared_ptr<DoRequestTask>> ongoingRequests_;
     std::unordered_map<Synchronization::FileDescriptor, std::shared_ptr<DoRequestTask>> requestsWithTimer_;

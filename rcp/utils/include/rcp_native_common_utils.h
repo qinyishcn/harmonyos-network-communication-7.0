@@ -88,6 +88,12 @@ std::string ToLower(const std::string &s);
 
 bool HasInternetPermission();
 
+bool IsCleartextCfgByNetComponent(const std::string &kitName);
+
+bool IsCleartextCfgByRcpComponent();
+
+bool IsCleartextPermittedByUrl(const std::string &url);
+
 bool StartWith(const std::string &str, const std::string &prefix);
 
 bool EndsWith(const std::string &str, const std::string &suffix);
@@ -174,15 +180,15 @@ class SafeAsyncTaskHolder final {
 public:
     void RunInNewThread(std::function<void()> &&func, std::string &&taskName);
     void Submit2Ffrt(std::function<void()> &&func, const std::string &taskName);
-    static SafeAsyncTaskHolder& GetInstance()
+    static SafeAsyncTaskHolder &GetInstance()
     {
         static SafeAsyncTaskHolder instance;
         return instance;
     }
-    SafeAsyncTaskHolder(const SafeAsyncTaskHolder&) = delete;
-    SafeAsyncTaskHolder& operator=(const SafeAsyncTaskHolder&) = delete;
-    SafeAsyncTaskHolder(SafeAsyncTaskHolder&&) = delete;
-    SafeAsyncTaskHolder& operator=(SafeAsyncTaskHolder&&) = delete;
+    SafeAsyncTaskHolder(const SafeAsyncTaskHolder &) = delete;
+    SafeAsyncTaskHolder &operator=(const SafeAsyncTaskHolder &) = delete;
+    SafeAsyncTaskHolder(SafeAsyncTaskHolder &&) = delete;
+    SafeAsyncTaskHolder &operator=(SafeAsyncTaskHolder &&) = delete;
 
 private:
     SafeAsyncTaskHolder() = default;
@@ -204,5 +210,30 @@ private:
     DebugConfig() = default;
     ~DebugConfig() = default;
 };
+
+namespace AuthChallenge {
+std::string TrimBlankAndTab(const std::string &str);
+
+bool ValidateSingleParameter(const std::string& rawValue, std::string& parsedValue);
+
+bool ProcessParameterPair(const std::string& paramPair, std::unordered_map<std::string, std::string>& challenge);
+
+bool ParseParameters(const std::string& paramsStr, std::unordered_map<std::string, std::string>& challenge);
+
+bool ParseChallenge(const std::string& challengeStr, std::unordered_map<std::string, std::string>& challenge);
+
+bool ProcessChallenge(const std::string& trimAuth, size_t challengeStart, size_t challengeEnd,
+    std::vector<std::unordered_map<std::string, std::string>>& challenges);
+
+bool ProcessChallenge(const std::string& trimAuth, size_t challengeStart, size_t challengeEnd,
+    std::vector<std::unordered_map<std::string, std::string>>& challenges);
+
+bool IsNextSegmentAuthScheme(const std::string& str, size_t next);
+
+size_t FindChallengeEnd(const std::string& str, size_t startPos);
+
+void ParseAuthHeader(const std::string& authHeader,
+    std::vector<std::unordered_map<std::string, std::string>>& challenges);
+} // namespace OHOS::NetStackExt::CommonUtils::AuthChallenge
 } // namespace OHOS::NetStackExt::CommonUtils
 #endif /* REMOTE_COMMUNICATION_COMMON_UTILS_H */

@@ -36,32 +36,32 @@
 #include "rcp/request_content.h"
 
 #ifndef NODE_RCP
-extern const char _binary_collaboration_rcp_abc_start[];
 extern const char _binary_collaboration_rcp_js_start[];
-extern const char _binary_collaboration_rcp_abc_end[];
 extern const char _binary_collaboration_rcp_js_end[];
+extern const char _binary_collaboration_rcp_abc_start[];
+extern const char _binary_collaboration_rcp_abc_end[];
 
 // if your module name is xxx, the functions is NAPI_xxx_GetJSCode
 // if your module name is yyy.xxx, the functions is NAPI_yyy_xxx_GetJSCode
-extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetJSCode(const char **buff, int *len)
+extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetJSCode(const char **buf, int *bufLen)
 {
-    if (buff != nullptr) {
-        *buff = _binary_collaboration_rcp_js_start;
+    if (buf != nullptr) {
+        *buf = _binary_collaboration_rcp_js_start;
     }
 
-    if (len != nullptr) {
-        *len = (int)(_binary_collaboration_rcp_js_end - _binary_collaboration_rcp_js_start);
+    if (bufLen != nullptr) {
+        *bufLen = (int)(_binary_collaboration_rcp_js_end - _binary_collaboration_rcp_js_start);
     }
 }
 // if your module name is xxx, the functions is NAPI_xxx_GetABCCode
 // if your module name is yyy.xxx, the functions is NAPI_yyy_xxx_GetABCCode
-extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetABCCode(const char **buff, int *len)
+extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetABCCode(const char **buf, int *buflen)
 {
-    if (buff != nullptr) {
-        *buff = _binary_collaboration_rcp_abc_start;
+    if (buf != nullptr) {
+        *buf = _binary_collaboration_rcp_abc_start;
     }
-    if (len != nullptr) {
-        *len = (int)(_binary_collaboration_rcp_abc_end - _binary_collaboration_rcp_abc_start);
+    if (buflen != nullptr) {
+        *buflen = (int)(_binary_collaboration_rcp_abc_end - _binary_collaboration_rcp_abc_start);
     }
 }
 #endif
@@ -71,6 +71,9 @@ static constexpr const size_t MAX_PARAM_NUM = 64;
 static constexpr const size_t PARAM_NUM_TWO = 2;
 static thread_local std::unique_ptr<SessionFactory> g_sessionFactory;
 static std::atomic_bool g_processorAdded = false;
+using SessionAndRequestFunc = std::function<void(const std::string &, const std::string &, napi_value, napi_value)>;
+using ResolveArgMaker = std::function<napi_value(napi_env env)>;
+static std::shared_ptr<Session> GetSession(napi_env env, const std::string &sessionId, const std::string &identifier);
 
 class ExtResInfoNapiParser : public ExtResInfoParser {
 public:
@@ -156,6 +159,13 @@ static napi_value BindToNativeSession(napi_env env, napi_callback_info info)
         (void)SessionConfigurationNapiParser(sessionConfiguration).Parse(env, napiConfiguration);
     }
 
+    const auto isDefaultSession = NapiUtils::GetBooleanProperty(env, sessionNapi, "isDefaultSession");
+    if (isDefaultSession) {
+        auto session = SessionFactory::GetDefaultSessionRef();
+        NapiManager::GetInstance(env)->NotifyNewDefaultSession(id, session);
+        return undefined;
+    }
+
     auto session = g_sessionFactory->CreateSession(id, sessionConfiguration);
     session->SetAsyncRunnerFlag();
     auto sessionContext = std::make_shared<SessionContext>(env);
@@ -165,9 +175,8 @@ static napi_value BindToNativeSession(napi_env env, napi_callback_info info)
     return undefined;
 }
 
-static void DoSomethingForSessionAndRequest(
-    napi_env env, napi_callback_info info,
-    const std::function<void(const std::string &, std::string &, napi_value, napi_value)> &doSomething)
+static void DoSomethingForSessionAndRequest(napi_env env, napi_callback_info info,
+                                            const SessionAndRequestFunc &doSomething)
 {
     napi_value thisVal = nullptr;
     size_t paramsCount = MAX_PARAM_NUM;
@@ -202,7 +211,6 @@ static void DoSomethingForSessionAndRequest(
         ThrowNapiError(env, Error::Parameter);
         return;
     }
-
     doSomething(sessionId, requestId, sessionNapi, requestNapi);
 }
 
@@ -225,10 +233,10 @@ static napi_value CreateErrorMessageWithInfo(napi_env env, uint32_t errorCode, c
     return result;
 }
 
-static ResponseCallbackWithInfo MakePromiseCallback(napi_env env, napi_deferred deferred, const std::string &fetchId)
+static NapiUtils::AsyncCallback MakePromiseCallbackInner(const PromiseCallbackParam &param)
 {
-    return [env, deferred, fetchId](const std::shared_ptr<Response> &response, uint32_t errCode,
-                                    const std::optional<ExtendResponseInfo> &info) {
+    return [env = param.env, deferred = param.deferred, fetchId = param.fetchId, response = param.response,
+            errCode = param.errCode, info = param.info]() {
         if (response && response->GetRequest()) {
             response->GetRequest()->GetTrace().Finish();
         }
@@ -268,6 +276,36 @@ static ResponseCallbackWithInfo MakePromiseCallback(napi_env env, napi_deferred 
     };
 }
 
+static ResponseCallbackWithInfo MakePromiseCallback(napi_env env, napi_deferred deferred, const std::string &fetchId)
+{
+    auto currentThreadId = CommonUtils::GetCurrentThreadId();
+    auto threadSafeFunc = NapiManager::GetInstance(env)->GetThreadsafeFunc(fetchId);
+    auto moduleId = NapiManager::GetInstance(env)->GetModuleId();
+    return [env, deferred, fetchId, threadSafeFunc, moduleId,
+            currentThreadId](const std::shared_ptr<Response> &response, uint32_t errCode,
+                             const std::optional<ExtendResponseInfo> &info) {
+        auto asyncHandler =
+            MakePromiseCallbackInner(PromiseCallbackParam{env, deferred, fetchId, response, errCode, info});
+        if (CommonUtils::GetCurrentThreadId() != currentThreadId) {
+            NapiUtils::NapiCallThreadsafeFunction(env, threadSafeFunc, asyncHandler, moduleId);
+        } else {
+            asyncHandler();
+        }
+    };
+}
+
+static std::shared_ptr<Session> GetSession(napi_env env, const std::string &sessionId, const std::string &identifier)
+{
+    std::shared_ptr<Session> session;
+    if (!identifier.empty()) {
+        RCP_LOGI("switch to default session.");
+        session = SessionFactory::GetDefaultSessionRef();
+    } else {
+        session = NapiManager::GetInstance(env)->GetSessionById(sessionId);
+    }
+    return session;
+}
+
 napi_value FetchBySession(napi_env env, napi_callback_info info)
 {
     auto undefined = NapiUtils::GetUndefined(env);
@@ -275,9 +313,10 @@ napi_value FetchBySession(napi_env env, napi_callback_info info)
     napi_value promise = nullptr;
     RCP_NAPI_CALL_BASE(env, napi_create_promise(env, &deferred, &promise), undefined);
 
-    auto doFetch = [env, promise, deferred](const std::string &sessionId, std::string &requestId,
+    auto doFetch = [env, promise, deferred](const std::string &sessionId, const std::string &requestId,
                                             napi_value sessionNapi, napi_value requestNapi) {
-        auto session = NapiManager::GetInstance(env)->GetSessionById(sessionId);
+        auto identifier = NapiUtils::GetStringPropertyUtf8(env, sessionNapi, "cookiesIdentifier");
+        auto session = GetSession(env, sessionId, identifier);
         if (!session) {
             ThrowNapiError(env, Error::Internal);
             return;
@@ -285,6 +324,7 @@ napi_value FetchBySession(napi_env env, napi_callback_info info)
         auto fetchId = NapiManager::MakePromiseId(sessionId, requestId);
         auto napiResponseCallback = MakePromiseCallback(env, deferred, fetchId);
         auto request = std::make_shared<Request>(requestId, "");
+        request->SetCookiesIdentifier(std::move(identifier));
         auto fetchContext = std::make_shared<FetchContext>(env, request, promise, requestNapi, fetchId);
         fetchContext->deferred = deferred;
         // we should also keep the reference of promise, use id to manager it
@@ -292,8 +332,7 @@ napi_value FetchBySession(napi_env env, napi_callback_info info)
         if (parseRet != 0) {
             RCP_LOGE("Parse failed");
         }
-        const std::string stageFetch =
-            CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::FETCH, request->GetUrl());
+        const std::string stageFetch = CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::FETCH, request->GetUrl());
         request->GetTrace().Tracepoint(stageFetch);
         session->FetchWithInfo(request, napiResponseCallback);
     };
@@ -303,12 +342,13 @@ napi_value FetchBySession(napi_env env, napi_callback_info info)
 
 static napi_value CancelRequestForSession(napi_env env, napi_callback_info info)
 {
-    auto doCancel = [env](const std::string &sessionId, std::string &requestId, napi_value sessionNapi,
+    auto doCancel = [env](const std::string &sessionId, const std::string &requestId, napi_value sessionNapi,
                           napi_value requestNapi) {
-        (void)sessionNapi;
         (void)requestNapi;
-        if (NapiManager::GetInstance(env)->GetSessionById(sessionId)) {
-            NapiManager::GetInstance(env)->NotifyCancel(sessionId, requestId);
+        auto identifier = NapiUtils::GetStringPropertyUtf8(env, sessionNapi, "cookiesIdentifier");
+        auto session = GetSession(env, sessionId, identifier);
+        if (session) {
+            NapiManager::GetInstance(env)->NotifyCancel(sessionId, requestId, session);
         }
     };
     DoSomethingForSessionAndRequest(env, info, doCancel);
@@ -385,6 +425,93 @@ static napi_value ConvertSendable(napi_env env, napi_callback_info info)
     return SendableParser::ResponseConvertSendable(env, responseNapi);
 }
 
+static NapiUtils::AsyncCallback MakeAsyncCallback(napi_env env, napi_ref promiseRef, napi_deferred deferred,
+                                                  Error errCode, ResolveArgMaker &&argMaker)
+{
+    return [env, promiseRef, deferred, errCode, maker = std::move(argMaker)]() mutable {
+        if (errCode == NoErr) {
+            napi_resolve_deferred(env, deferred, maker(env));
+        } else {
+            auto errString = CommonUtils::GetStringifiedRcpError(errCode);
+            auto err = CreateNapiRcpError(env, errCode, errString);
+            napi_reject_deferred(env, deferred, err);
+        }
+        NapiUtils::DeleteReference(env, promiseRef);
+    };
+}
+
+static GetCookiesCallback MakeGetCookiesCallback(napi_env env, napi_value promise, napi_deferred deferred)
+{
+    auto promiseRef = NapiUtils::CreateReference(env, promise);
+    auto moduleId = NapiManager::GetInstance(env)->GetModuleId();
+    auto threadSafe = NapiManager::GetInstance(env)->GetThreadsafeFunc();
+    return [env, promiseRef, deferred, threadSafe, moduleId](std::list<ResponseCookies> &&cookies, Error errCode) {
+        auto argMaker = [responseCookies = std::move(cookies)](napi_env env) -> napi_value {
+            return MakeResponseCookies(env, responseCookies);
+        };
+        auto async = MakeAsyncCallback(env, promiseRef, deferred, errCode, std::move(argMaker));
+        NapiUtils::NapiCallThreadsafeFunction(env, threadSafe, async, moduleId);
+    };
+}
+
+static SetCookiesCallback MakeSetCookiesCallback(napi_env env, napi_value promise, napi_deferred deferred)
+{
+    auto promiseRef = NapiUtils::CreateReference(env, promise);
+    auto moduleId = NapiManager::GetInstance(env)->GetModuleId();
+    auto threadSafe = NapiManager::GetInstance(env)->GetThreadsafeFunc();
+    return [env, promiseRef, deferred, threadSafe, moduleId](Error errCode) {
+        auto argMaker = [](napi_env env) -> napi_value { return NapiUtils::GetUndefined(env); };
+        auto async = MakeAsyncCallback(env, promiseRef, deferred, errCode, std::move(argMaker));
+        NapiUtils::NapiCallThreadsafeFunction(env, threadSafe, async, moduleId);
+    };
+}
+
+static napi_value CookiesAction(napi_env env, napi_callback_info info, size_t expectParamCount,
+                                std::function<void(napi_env, napi_value, napi_deferred, std::shared_ptr<Session> &&,
+                                                   napi_value params[MAX_PARAM_NUM])> &&action)
+{
+    auto undefined = NapiUtils::GetUndefined(env);
+    napi_value thisVal = nullptr;
+    size_t paramsCount = MAX_PARAM_NUM;
+    napi_value params[MAX_PARAM_NUM] = {nullptr};
+    RCP_NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &paramsCount, params, &thisVal, nullptr), undefined);
+    if (paramsCount != expectParamCount) {
+        RCP_LOGE("SetCookies param num err.");
+        return undefined;
+    }
+
+    napi_deferred deferred = nullptr;
+    napi_value promise = nullptr;
+    RCP_NAPI_CALL_BASE(env, napi_create_promise(env, &deferred, &promise), undefined);
+
+    action(env, promise, deferred, SessionFactory::GetDefaultSessionRef(), params);
+    return promise;
+}
+
+static napi_value SetCookies(napi_env env, napi_callback_info info)
+{
+    auto action = [](napi_env env, napi_value promise, napi_deferred deferred, std::shared_ptr<Session> &&session,
+                     napi_value params[MAX_PARAM_NUM]) -> void {
+        auto callback = MakeSetCookiesCallback(env, promise, deferred);
+        std::list<ResponseCookies> cookies;
+        GetResponseCookiesFromValue(env, params[0], cookies);
+        auto identifier = NapiUtils::GetStringFromValueUtf8(env, params[1]);
+        session->SetCookies(std::move(identifier), std::move(cookies), std::move(callback));
+    };
+    return CookiesAction(env, info, PARAM_NUM_TWO, std::move(action));
+}
+
+napi_value GetCookies(napi_env env, napi_callback_info info)
+{
+    auto action = [](napi_env env, napi_value promise, napi_deferred deferred, std::shared_ptr<Session> &&session,
+                     napi_value params[MAX_PARAM_NUM]) -> void {
+        auto callback = MakeGetCookiesCallback(env, promise, deferred);
+        auto identifier = NapiUtils::GetStringFromValueUtf8(env, params[0]);
+        session->GetCookies(std::move(identifier), std::move(callback));
+    };
+    return CookiesAction(env, info, 1, std::move(action));
+}
+
 static void DoSomethingForSession(napi_env env, napi_callback_info info,
                                   const std::function<void(const std::shared_ptr<Session> &)> &doSomething)
 {
@@ -423,6 +550,24 @@ static napi_value CancelSession(napi_env env, napi_callback_info info)
     return NapiUtils::GetUndefined(env);
 }
 
+static napi_value CleanNativeDefaultSession(napi_env env, napi_callback_info info)
+{
+    napi_value thisVal = nullptr;
+    size_t paramsCount = MAX_PARAM_NUM;
+    napi_value params[MAX_PARAM_NUM] = {nullptr};
+    auto undefined = NapiUtils::GetUndefined(env);
+    RCP_NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &paramsCount, params, &thisVal, nullptr), undefined);
+    if (paramsCount != 1) {
+        return undefined;
+    }
+    if (NapiUtils::GetValueType(env, params[0]) != napi_string) {
+        return undefined;
+    }
+    const std::string sessionId = NapiUtils::GetStringFromValueUtf8(env, params[0]);
+    NapiManager::GetInstance(env)->NotifyCloseByDefaultSession(sessionId);
+    return NapiUtils::GetUndefined(env);
+}
+
 static napi_value CloseSession(napi_env env, napi_callback_info info)
 {
     auto doClose = [env](const std::shared_ptr<Session> &session) {
@@ -432,6 +577,25 @@ static napi_value CloseSession(napi_env env, napi_callback_info info)
     };
     DoSomethingForSession(env, info, doClose);
     return NapiUtils::GetUndefined(env);
+}
+
+napi_value ParserAuthChallengeInfo(napi_env env, napi_callback_info info)
+{
+    napi_value thisVal = nullptr;
+    size_t paramsCount = MAX_PARAM_NUM;
+    napi_value params[MAX_PARAM_NUM] = {nullptr};
+    auto undefined = NapiUtils::GetUndefined(env);
+    RCP_NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &paramsCount, params, &thisVal, nullptr), undefined);
+    if (paramsCount != 1) {
+        return undefined;
+    }
+    if (NapiUtils::GetValueType(env, params[0]) != napi_string) {
+        return undefined;
+    }
+    std::string challengeInfoStr = NapiUtils::GetStringFromValueUtf8(env, params[0]);
+    std::vector<std::unordered_map<std::string, std::string>> challenges;
+    CommonUtils::AuthChallenge::ParseAuthHeader(challengeInfoStr, challenges);
+    return NapiAuthChallengeInfo(env, challenges);
 }
 
 static napi_value CreateParentDirectory(napi_env env, napi_callback_info info)
@@ -500,6 +664,7 @@ static napi_value GetError(napi_env env, napi_callback_info info)
         {"cannotConvertToUrl", Error::CannotConvertToUrl},
         {"cannotOpenFile", Error::CannotOpenFile},
         {"cannotCreateDirectory", Error::CannotCreateDirectory},
+        {"invalidParameter", Error::InvalidParameter},
     };
 
     napi_value thisVal = nullptr;
@@ -569,7 +734,11 @@ static napi_property_descriptor g_descriptors[] = {
     DECLARE_NAPI_FUNCTION("createResponseCache", CreateResponseCache),
     DECLARE_NAPI_FUNCTION("getResponseCacheCount", GetResponseCacheCount),
     DECLARE_NAPI_FUNCTION("extractCookies", ExtractCookies),
-    DECLARE_NAPI_FUNCTION("getMaxAutoRedirects", GetMaxAutoRedirects)
+    DECLARE_NAPI_FUNCTION("getMaxAutoRedirects", GetMaxAutoRedirects),
+    DECLARE_NAPI_FUNCTION("parserAuthChallengeInfo", ParserAuthChallengeInfo),
+    DECLARE_NAPI_FUNCTION("cleanNativeDefaultSession", CleanNativeDefaultSession),
+    DECLARE_NAPI_FUNCTION("setCookies", SetCookies),
+    DECLARE_NAPI_FUNCTION("getCookies", GetCookies)
 };
 
 static napi_value InitModule(napi_env env, napi_value exports)

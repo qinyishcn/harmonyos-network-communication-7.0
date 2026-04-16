@@ -129,12 +129,17 @@ public:
     virtual void ReCreate() = 0;
     virtual void SetDefaultNetworkListenerId(uint64_t id) = 0;
     virtual void SetAsyncRunnerFlag() = 0;
+    virtual void SetDefaultSessionFlag() = 0;
+    virtual void SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                            SetCookiesCallback &&setCookiesCallback) = 0;
+    virtual void GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback) = 0;
     virtual ~Session() = default;
 };
 
 class SessionFactory {
 public:
     static std::string GenerateId();
+    static std::shared_ptr<Session> GetDefaultSessionRef();
     [[nodiscard]] virtual std::shared_ptr<Session> CreateSession(const std::string &id,
                                                                  const SessionConfiguration &configuration) = 0;
     [[nodiscard]] virtual std::shared_ptr<Session> CreateSession(const std::string &id,
@@ -144,6 +149,9 @@ public:
     [[nodiscard]] virtual std::shared_ptr<Session> CreateSession(const SessionConfiguration &configuration,
                                                                  const std::shared_ptr<RequestProxy> &proxy) = 0;
     virtual ~SessionFactory() = default;
+private:
+    static inline std::weak_ptr<Session> defaultSessionPtr;
+    static inline std::mutex defaultSessionMutex;
 };
 
 class DefaultSessionFactory : public SessionFactory {

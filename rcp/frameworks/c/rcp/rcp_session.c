@@ -34,6 +34,20 @@ Rcp_Session *HMS_Rcp_CreateSession(const Rcp_SessionConfiguration *configuration
     }
 }
 
+uint32_t HMS_Rcp_GetDefaultSession(Rcp_Session **session)
+{
+    if (session == NULL) {
+        return RCP_CODE_PARAM_ERR;
+    }
+    Rcp_SessionOps *ops = HMS_Rcp_GetSessionOps(RCP_SESSION_TYPE_HTTP);
+    if (ops == NULL) {
+        return RCP_CODE_NO_MEMORY;
+    }
+    uint32_t errCode = RCP_CODE_SUCCESS;
+    *session = ops->HMS_Rcp_GetDefaultSession(ops, &errCode);
+    return errCode;
+}
+
 const char *HMS_Rcp_GetSessionId(Rcp_Session *session)
 {
     if (HMS_Rcp_ValidateSession(session)) {

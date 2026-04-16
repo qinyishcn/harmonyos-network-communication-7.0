@@ -25,6 +25,7 @@
 #include "net_all_capabilities.h"
 #include "error.h"
 #include "nlohmann/json.hpp"
+#include "rcp/http_options.h"
 
 namespace OHOS::NetStackExt::Rcp {
 /*
@@ -41,6 +42,8 @@ class Session;
 class Response;
 class RequestProxy;
 using ResponseCallback = std::function<void(const std::shared_ptr<Response> &response, uint32_t errCode)>;
+using GetCookiesCallback = std::function<void(std::list<ResponseCookies> &&responseCookies, Error errCode)>;
+using SetCookiesCallback = std::function<void(Error errCode)>;
 enum HttpPhase : uint32_t {
     DNS_STARTED = 1 << 5,
     TCP_STARTED = 1 << 4,
@@ -173,6 +176,8 @@ struct ExtendInfoWrapper {
     long proxyStatusCode = 0;
     std::vector<std::string> tryConnectIp;
     std::vector<std::string> tryConnectPort;
+    int preferCellularTypeExtend = 0;
+    bool throwCellularError = false;
 };
 
 // This class is designed to be copyable.

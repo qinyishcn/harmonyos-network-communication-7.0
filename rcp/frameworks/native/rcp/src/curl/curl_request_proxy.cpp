@@ -31,6 +31,8 @@
 #include "rcp/curl/progress_reporter.h"
 #include "rcp/curl/response_headers_handler.h"
 #include "rcp/error.h"
+#include "rcp/curl/request_info.h"
+#include "rcp/curl/cookie_repo_map.h"
 
 #define SET_DEBUG_INFO(response, typeBool, typeName) \
     do {                                             \
@@ -287,7 +289,6 @@ CURLcode CurlRequestProxy::SetOptions(CURL *curl, const std::shared_ptr<Response
     CURL_EASY_SET_OPTION(curl, CURLOPT_XFERINFOFUNCTION, OnProgress);
     CURL_EASY_SET_OPTION(curl, CURLOPT_XFERINFODATA, resp.get());
     CURL_EASY_SET_OPTION(curl, CURLOPT_NOPROGRESS, 0L);
-
     return CURLE_OK;
 }
 
@@ -380,7 +381,7 @@ TransferCanceledCallback CurlRequestProxy::MakeCanceledCallback(const std::share
         const std::string stage =
             CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::POST_PROCESSING, request->GetUrl());
         request->GetTrace().Tracepoint(stage);
-        RCP_LOGI("Cancelled transfer = %{public}s request id = %{public}s", transferId.c_str(),
+        RCP_LOGE("Cancelled transfer = %{public}s request id = %{public}s", transferId.c_str(),
                  request->GetId().c_str());
 
         if (request->configuration_.tracingConfiguration.httpEventsHandler.onCanceled) {
@@ -408,7 +409,7 @@ TransferReadWriteTimeoutCallback CurlRequestProxy::MakeTimeoutCallback(const std
         const std::string stage =
             CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::POST_PROCESSING, request->GetUrl());
         request->GetTrace().Tracepoint(stage);
-        RCP_LOGD("Timeout transfer = %{public}s request id = %{public}s", transferId.c_str(), request->GetId().c_str());
+        RCP_LOGE("Timeout transfer = %{public}s request id = %{public}s", transferId.c_str(), request->GetId().c_str());
         CurlResponseParser::InitializeTimeInfo(response, easyHandle);
 
         if (response->responseCallback_) {
@@ -445,7 +446,7 @@ TransferAbortedCallback CurlRequestProxy::MakeAbortedCallback(const std::shared_
         const std::string stage =
             CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::POST_PROCESSING, request->GetUrl());
         request->GetTrace().Tracepoint(stage);
-        RCP_LOGD("Aborted transfer = %{public}s request id = %{public}s", transferId.c_str(), request->GetId().c_str());
+        RCP_LOGE("Aborted transfer = %{public}s request id = %{public}s", transferId.c_str(), request->GetId().c_str());
         CurlResponseParser::InitializeTimeInfo(response, easyHandle);
 
         if (response->responseCallback_) {
@@ -538,10 +539,17 @@ void CurlRequestProxy::RunRequest(const std::shared_ptr<Request> &request, const
         return;
     }
 
+    if (!CommonUtils::IsCleartextPermittedByUrl(request->GetUrl())) {
+        RCP_LOGE("RunRequest prohibitionCleartext");
+        responseCallback(nullptr, Error::ForbiddenCleartext);
+        return;
+    }
+
     RCP_LOGD("Run request id: %{public}s", request->GetId().c_str());
 
     auto response = std::make_shared<Response>(request);
     response->SetResponseCallback(responseCallback);
+    response->SetSessionType(isDefaultSession_.load());
 
     auto startedCallback = MakeStartedCallback(response);
     auto doneCallback = MakeDoneCallback(response);
@@ -550,7 +558,8 @@ void CurlRequestProxy::RunRequest(const std::shared_ptr<Request> &request, const
 
     auto weak = weak_from_this();
     auto handleResponseCallback = std::make_shared<std::function<void(void)>>(
-        [weak, request, response, startedCallback, doneCallback, canceledCallback, abortedCallback]() {
+        [weak, request, response, startedCallback, doneCallback, canceledCallback, abortedCallback,
+         cookieRepoIdent = request->GetCookieRepoIdent()]() mutable {
             auto strong = weak.lock();
             if (!strong) {
                 return;
@@ -563,8 +572,8 @@ void CurlRequestProxy::RunRequest(const std::shared_ptr<Request> &request, const
                 processResponse = response;
             }
 
-            TransferErrorCallback errorCallback = nullptr;
-            std::shared_ptr<Response> errorResponse = nullptr;
+            TransferErrorCallback errorCallback;
+            std::shared_ptr<Response> errorResponse;
             if (response->errCode_ != 0) {
                 RCP_LOGE("Has error occur");
                 errorCallback = strong->MakeErrorCallback(response);
@@ -583,11 +592,32 @@ void CurlRequestProxy::RunRequest(const std::shared_ptr<Request> &request, const
                 return;
             }
 
-            auto transferId = handler->Process(curl, startedCallback, doneCallback, canceledCallback, abortedCallback,
-                                               timeoutCallback, processResponse, errorCallback, errorResponse);
+            auto transferId =
+                handler->Process(curl, startedCallback, doneCallback, canceledCallback, abortedCallback,
+                                 timeoutCallback, processResponse, errorCallback, errorResponse,
+                                 std::move(cookieRepoIdent));
             request->AssociateData(transferId);
         });
     requestParser_->SendNonblockingRequest(response, handleResponseCallback);
+}
+
+void CurlRequestProxy::SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                                  SetCookiesCallback &&setCookiesCallback)
+{
+    if (epollHandler_) {
+        epollHandler_->SetCookies(std::move(identifier), std::move(responseCookies), std::move(setCookiesCallback));
+    } else {
+        setCookiesCallback(Internal);
+    }
+}
+
+void CurlRequestProxy::GetCookies(std::string &&identifier, GetCookiesCallback &&cookiesCallback)
+{
+    if (epollHandler_) {
+        epollHandler_->GetCookies(std::move(identifier), std::move(cookiesCallback));
+    } else {
+        cookiesCallback(std::list<ResponseCookies>(), Internal);
+    }
 }
 
 void CurlRequestProxy::HandleCurlMsg(CURLcode resultCode, CURL *handle, const std::shared_ptr<Response> &resp,
@@ -651,6 +681,11 @@ std::shared_ptr<Response> CurlRequestProxy::SyncRunRequest(const std::shared_ptr
         errCode = Error::NullPtr;
         return nullptr;
     }
+    if (!CommonUtils::IsCleartextPermittedByUrl(request->GetUrl())) {
+        RCP_LOGE("SyncRunRequest prohibitionCleartext");
+        errCode = Error::ForbiddenCleartext;
+        return nullptr;
+    }
     auto response = std::make_shared<Response>(request);
     CommonUtils::FrameExitTask _(Response::MakeExitCallback(response));
     auto curl = GetCurlPointer(response, errCode);
@@ -685,6 +720,11 @@ std::shared_ptr<Response> CurlRequestProxy::SyncRunRequest(const std::shared_ptr
         errCode = Error::NullPtr;
         return nullptr;
     }
+    if (!CommonUtils::IsCleartextPermittedByUrl(request->GetUrl())) {
+        RCP_LOGE("SyncRunRequest info prohibitionCleartext");
+        errCode = Error::ForbiddenCleartext;
+        return nullptr;
+    }
     auto response = std::make_shared<Response>(request);
     CommonUtils::FrameExitTask _(Response::MakeExitCallback(response));
     auto curl = GetCurlPointer(response, errCode);
@@ -709,6 +749,12 @@ std::shared_ptr<Response> CurlRequestProxy::SyncRunRequest(const std::shared_ptr
         return nullptr;
     }
     return response;
+}
+
+void CurlRequestProxy::SetDefaultSessionFlag()
+{
+    isDefaultSession_.store(true);
+    epollHandler_->SetDefaultSessionFlag();
 }
 
 void CurlRequestProxy::SetAsyncRunnerFlag()

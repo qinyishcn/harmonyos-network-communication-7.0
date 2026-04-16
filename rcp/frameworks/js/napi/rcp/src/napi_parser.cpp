@@ -370,8 +370,7 @@ static void SetFormArray(napi_env env, napi_value simpleValueNapi, const std::st
     }
 }
 
-void ParseFormKeys(napi_env env, std::optional<std::vector<std::string>> &keys, napi_value napiKeys,
-    uint32_t arrayLen)
+void ParseFormKeys(napi_env env, std::optional<std::vector<std::string>> &keys, napi_value napiKeys, uint32_t arrayLen)
 {
     keys.emplace(std::vector<std::string>());
     for (uint32_t i = 0; i < arrayLen; i++) {
@@ -594,6 +593,17 @@ uint32_t ConfigurationNapiParser::Parse(napi_env env, napi_value arg)
     return 0;
 }
 
+void SetConnectionReusePolicy(napi_env env, napi_value arg, TransferConfiguration& cppObject) {
+    auto connectionReusePolicy = NapiUtils::GetStringPropertyUtf8(env, arg, "connectionReusePolicy");
+    if (connectionReusePolicy == "balanced") {
+        cppObject.connectionReusePolicy = ConnectionReusePolicy::BALANCED;
+    } else if (connectionReusePolicy == "forbidden") {
+        cppObject.connectionReusePolicy = ConnectionReusePolicy::FORBIDDEN;
+    } else if (connectionReusePolicy == "naive") {
+        cppObject.connectionReusePolicy = ConnectionReusePolicy::NAIVE;
+    }
+}
+
 uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
 {
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "timeout", TimeoutNapiParser, cppObject.timeout);
@@ -626,6 +636,8 @@ uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
         transferConfiguration.setDefaultHTTPHeaders = NapiUtils::GetBooleanFromValue(env, setDefaultHTTPHeadersNapi);
     }
 
+    SetConnectionReusePolicy(env, arg, cppObject);
+
     // Here emplace some default value to TcpConfiguration
     // When value is -1, they would not be set to kernel
     TcpConfiguration tcp{
@@ -646,6 +658,7 @@ uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
         }
     }
     cppObject.tcpConfiguration.emplace(tcp);
+
     return 0;
 }
 
@@ -778,6 +791,7 @@ uint32_t TracingConfigurationNapiParser::Parse(napi_env env, napi_value arg)
         SET_INFO_EVENTS_TO_COLLECT(cppObject.infoToCollect, outgoingSslData);
         SET_INFO_EVENTS_TO_COLLECT(cppObject.infoToCollect, srcAddr);
         SET_INFO_EVENTS_TO_COLLECT(cppObject.infoToCollect, dstAddr);
+        SET_INFO_EVENTS_TO_COLLECT(cppObject.infoToCollect, redirectCount);
     }
 
     auto httpEventsHandlerNapi = NapiUtils::GetNamedProperty(env, arg, "httpEventsHandler");
@@ -935,8 +949,7 @@ uint32_t SecurityConfigurationNapiParser::Parse(napi_env env, napi_value arg)
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificate", ClientCertificateNapiParser, cppObject.certificate);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "serverAuthentication", ServerAuthenticationNapiParser,
                               cppObject.serverAuthentication);
-    PARSE_TO_CPP_CALL_WRAPPER(env, arg, "tlsRange", TlsRangeNapiParser,
-                              cppObject.tlsRangeOptions);
+    PARSE_TO_CPP_CALL_WRAPPER(env, arg, "tlsRange", TlsRangeNapiParser, cppObject.tlsRangeOptions);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "tlsOptions", TlsOptionNapiParser, cppObject.tlsOption);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificatePinning", CertificatePinningArrayNapiParser,
                               cppObject.certificatePinning);
@@ -1393,6 +1406,9 @@ static void SetDebugType(DebugEvent type, std::string &typeStr)
         case DebugEvent::DST_ADDR:
             typeStr = "dstAddr";
             break;
+        case DebugEvent::REDIRECT_COUNT:
+            typeStr = "redirectCount";
+            break;
         default:
             break;
     }
@@ -1526,5 +1542,57 @@ uint32_t RequestCookiesNapiParser::Parse(napi_env env, napi_value arg)
     }
     cppObject = cookies;
     return 0;
+}
+
+napi_value CreateChallengeObject(napi_env env, const std::unordered_map<std::string, std::string>& info)
+{
+    napi_value authInfoNapi = NapiUtils::CreateObject(env);
+    for (const auto& pair : info) {
+        NapiUtils::SetNamedProperty(env, authInfoNapi, pair.first, NapiUtils::CreateStringUtf8(env, pair.second));
+    }
+    return authInfoNapi;
+}
+ 
+napi_value NapiAuthChallengeInfo(napi_env env, std::vector<std::unordered_map<std::string, std::string>>& challenges)
+{
+    size_t arrayLength = challenges.size();
+    napi_value authChallengeArrayNapi = NapiUtils::CreateArray(env, arrayLength);
+    for (size_t index = 0; index < arrayLength; ++index) {
+        const auto& challenge = challenges[index];
+        if (challenge.empty()) {
+            continue;
+        }
+        NapiUtils::SetArrayElement(env, authChallengeArrayNapi, index, CreateChallengeObject(env, challenge));
+    }
+    return authChallengeArrayNapi;
+}
+
+ResponseCookies GetResponseCookieFromValue(napi_env env, napi_value cookiesNapi)
+{
+    ResponseCookies responseCookie;
+    responseCookie.name = NapiUtils::GetStringPropertyUtf8(env, cookiesNapi, "name");
+    responseCookie.value = NapiUtils::GetStringPropertyUtf8(env, cookiesNapi, "value");
+    responseCookie.domain = NapiUtils::GetStringPropertyUtf8(env, cookiesNapi, "domain");
+    responseCookie.path = NapiUtils::GetStringPropertyUtf8(env, cookiesNapi, "path");
+    responseCookie.expires = NapiUtils::GetStringPropertyUtf8(env, cookiesNapi, "expires");
+    if (NapiUtils::HasNamedProperty(env, cookiesNapi, "isSecure")) {
+        responseCookie.secure = NapiUtils::GetBooleanProperty(env, cookiesNapi, "isSecure");
+    }
+    if (NapiUtils::HasNamedProperty(env, cookiesNapi, "httpOnly")) {
+        responseCookie.httpOnly = NapiUtils::GetBooleanProperty(env, cookiesNapi, "httpOnly");
+    }
+    return responseCookie;
+}
+
+void GetResponseCookiesFromValue(napi_env env, napi_value cookiesListNapi, std::list<ResponseCookies> &cookies)
+{
+    uint32_t arrayLength = NapiUtils::GetArrayLength(env, cookiesListNapi);
+    for (uint32_t i = 0; i < arrayLength; ++i) {
+        napi_value cookieObj = NapiUtils::GetArrayElement(env, cookiesListNapi, i);
+        if (NapiUtils::GetValueType(env, cookieObj) != napi_object) {
+            continue;
+        }
+        cookies.emplace_back(GetResponseCookieFromValue(env, cookieObj));
+    }
 }
 } // namespace OHOS::NetStackExt::Rcp

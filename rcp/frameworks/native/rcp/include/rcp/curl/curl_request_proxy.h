@@ -54,6 +54,9 @@ public:
     void Close() override;
     void ReCreate() override;
     void SetAsyncRunnerFlag() override;
+    void SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                    SetCookiesCallback &&setCookiesCallback) override;
+    void GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback) override;
 
 private:
     [[nodiscard]] static TransferStartedCallback MakeStartedCallback(const std::shared_ptr<Response> &resp);
@@ -70,6 +73,8 @@ private:
     static void TimeInfoCallback(const std::shared_ptr<Response> &response);
     static void RegisterNetworkListenerOnce();
 
+    void SetDefaultSessionFlag() override;
+
     [[nodiscard]] TransferDoneCallback MakeDoneCallback(const std::shared_ptr<Response> &response);
     [[nodiscard]] TransferCanceledCallback MakeCanceledCallback(const std::shared_ptr<Response> &response);
     [[nodiscard]] TransferAbortedCallback MakeAbortedCallback(const std::shared_ptr<Response> &response);
@@ -82,6 +87,7 @@ private:
     CallbackRunner runner_;
     std::shared_ptr<EpollRequestHandler> epollHandler_;
     std::atomic_bool asyncRunner_ = false;
+    std::atomic_bool isDefaultSession_ = false;
 };
 } // namespace OHOS::NetStackExt::Rcp
 #endif // REMOTE_COMMUNICATION_CURL_REQUEST_PROXY_H

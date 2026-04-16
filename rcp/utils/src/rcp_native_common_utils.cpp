@@ -29,10 +29,13 @@
 #include <thread>
 #include <trace_events.h>
 #include <dlfcn.h>
+#include <unordered_map>
 
 #include "rcp_native_log.h"
 #include "securec.h"
 #include "curl/curl.h"
+#include "network_security_config.h"
+#include "net_manager_constants.h"
 
 #include "rcp_native_common_utils.h"
 #ifdef ENABLE_FFRT_IF_NOT_SDK
@@ -43,6 +46,8 @@ namespace OHOS::NetStackExt::CommonUtils {
 static constexpr const uint16_t DEFAULT_HTTP_PORT = 80;
 static constexpr const uint16_t DEFAULT_HTTPS_PORT = 443;
 static constexpr const char *PATH_SEP = "/";
+static constexpr const char *REMOTE_COMMUNICATION_KIT = "Remote Communication Kit";
+static constexpr const char *RCP_EXTERNAL_DEPS_SO_PATH = "librcp_external_deps.z.so";
 static constexpr size_t MAX_PORT_LENGTH = 5; // length of 65536
 static constexpr size_t PORT_BASE = 10;
 const std::regex IP_PATTERN{
@@ -55,7 +60,11 @@ const std::regex IPV6_MASK_PATTERN{"([\\da-fA-F]{0,4}:){2,7}([\\da-fA-F]{0,4})/(
 static constexpr size_t MAX_DISPLAY_NUM = 2;
 constexpr const int32_t INET_OPTION_SUC = 1;
 constexpr const int INVALID_IP_TYPE = -1;
-const std::string RCP_EXTERNAL_DEPS_SO_PATH = "librcp_external_deps.z.so";
+const std::regex SINGLE_PARAM_REGEX{R"(^ [a-zA-Z][^,\s]*=(?:\"(?:[^\"\\]|\\.)*\"|[^,\s]+)$)"};
+const std::regex SCHEME_REGEX{R"(^[a-zA-Z][^=,\s]*$)"};
+const std::regex AUTH_FORMAT{R"(^[a-zA-Z][^=,\s]*(?:\s+.*)?(?:\s*,\s*[a-zA-Z][^,\s]*(?:\s+.*)?)*$)"};
+static constexpr char QUOTES_CHAR = '"';
+static constexpr size_t QUOTES_LEN = 2;
 using IsDebugModeForSelfClass = bool (*)();
 
 SecureData::SecureData(size_t length, char c) : data(length, c) {}
@@ -161,6 +170,43 @@ bool StartWith(const std::string &str, const std::string &prefix)
         return false;
     }
     return str.compare(0, prefix.length(), prefix) == 0;
+}
+
+bool IsCleartextCfgByNetComponent(const std::string &kitName)
+{
+    bool isCleartextCfg = false;
+    const auto ret =
+        NetManagerStandard::NetworkSecurityConfig::GetInstance().IsCleartextCfgByComponent(kitName, isCleartextCfg);
+    if (ret != NetManagerStandard::NETMANAGER_SUCCESS) {
+        RCP_LOGE("IsCleartextCfgByNetComponent failed %{public}d", ret);
+    }
+    return isCleartextCfg;
+}
+
+bool IsCleartextCfgByRcpComponent()
+{
+    static bool hasCleartextCfg = IsCleartextCfgByNetComponent(REMOTE_COMMUNICATION_KIT);
+    return hasCleartextCfg;
+}
+
+bool IsCleartextPermittedByUrl(const std::string &url)
+{
+    bool isCleartextPermittedByHostName = true;
+    if (!StartWith(url, "http://")) {
+        return isCleartextPermittedByHostName;
+    }
+
+    if (!IsCleartextCfgByRcpComponent()) {
+        return isCleartextPermittedByHostName;
+    }
+
+    const auto hostName = GetHostnameFromURL(url);
+    auto ret = NetManagerStandard::NetworkSecurityConfig::GetInstance().IsCleartextPermitted(
+        hostName, isCleartextPermittedByHostName);
+    if (ret != NetManagerStandard::NETMANAGER_SUCCESS) {
+        RCP_LOGE("IsCleartextPermittedByUrl failed %{public}d", ret);
+    }
+    return isCleartextPermittedByHostName;
 }
 
 bool EndsWith(const std::string &str, const std::string &suffix)
@@ -301,7 +347,7 @@ bool DebugConfig::IsDebugMode()
 
 bool DebugConfig::FetchDebugMode()
 {
-    void *libHandle = dlopen(RCP_EXTERNAL_DEPS_SO_PATH.c_str(), RTLD_NOW);
+    void *libHandle = dlopen(RCP_EXTERNAL_DEPS_SO_PATH, RTLD_NOW);
     if (!libHandle) {
         const char *err = dlerror();
         RCP_LOGE("FetchDebugMode apipolicy so dlopen failed: %{public}s", err ? err : "unknown");
@@ -607,6 +653,9 @@ bool SetEqual(const std::set<std::string> &s1, const std::set<std::string> &s2)
         if (*it1 != *it2) {
             return false;
         }
+        if (s1.empty() || s2.empty()) {
+            RCP_LOGE("s1 or s2 is setted to empty.");
+        }
     }
     return true;
 }
@@ -661,4 +710,170 @@ void SafeAsyncTaskHolder::Submit2Ffrt(std::function<void()> &&func, const std::s
     temp();
 #endif
 }
+
+namespace AuthChallenge {
+std::string TrimBlankAndTab(const std::string &str)
+{
+    auto s = Strip(str, ' ');
+    s = Strip(s, '\t');
+    s = Strip(str, ' ');
+    s = Strip(s, '\t');
+    return s;
+}
+
+bool ValidateSingleParameter(const std::string& rawValue, std::string& parsedValue)
+{
+    // Verify parameter name.
+    if (rawValue.empty()) {
+        return false;
+    }
+    if (rawValue.front() == QUOTES_CHAR && rawValue.back() == QUOTES_CHAR) {
+        // Handle quotation string.
+        if (rawValue.size() < QUOTES_LEN) {
+            return false;
+        }
+        std::string innerValue = Strip(rawValue, QUOTES_CHAR);
+        // Quoted strings must not contain unescaped quotation marks.
+        if (innerValue.find(QUOTES_CHAR) != std::string::npos) {
+            return false;
+        }
+        parsedValue = innerValue;
+    } else {
+        parsedValue = rawValue;
+    }
+    return true;
+}
+
+bool ProcessParameterPair(const std::string& paramPair, std::unordered_map<std::string, std::string>& challenge)
+{
+    if (paramPair.empty() || !regex_match(paramPair, SINGLE_PARAM_REGEX)) {
+        RCP_LOGD("ProcessParameterPair paramPair is not match.");
+        return false;
+    }
+    size_t equalPos = paramPair.find('=');
+    if (equalPos == std::string::npos || equalPos == paramPair.size() - 1 || equalPos == 0) {
+        return false;
+    }
+    std::string value;
+    if (!ValidateSingleParameter(paramPair.substr(equalPos + 1), value)) {
+        return false;
+    }
+    challenge[paramPair.substr(1, equalPos - 1)] = value;
+    return true;
+}
+
+bool ParseParameters(const std::string& paramsStr, std::unordered_map<std::string, std::string>& challenge)
+{
+    RCP_LOGD("ParseParameters in.");
+    size_t paramStart = 0;
+    bool inQuotes = false;
+    const size_t len = paramsStr.length();
+    for (size_t i = 0; i <= len; ++i) {
+        if (i < len && paramsStr[i] == QUOTES_CHAR) {
+            inQuotes = !inQuotes;
+            continue;
+        }
+        // Commas not within quotation marks, or at the end of a string.
+        if (!inQuotes && (i == len || paramsStr[i] == ',')) {
+            std::string paramPair;
+            if (paramStart < paramsStr.size() && i <= paramsStr.size() + paramStart && i >= paramStart) {
+                paramPair = paramsStr.substr(paramStart, i - paramStart);
+            }
+            if (!ProcessParameterPair(paramPair, challenge)) {
+                return false;
+            }
+            paramStart = i + 1;
+        }
+    }
+    return !inQuotes;
+}
+
+bool ParseChallenge(const std::string& challengeStr, std::unordered_map<std::string, std::string>& challenge)
+{
+    RCP_LOGD("ParseChallenge in.");
+    challenge.clear();
+    size_t firstSpace = challengeStr.find(' ');
+    std::string scheme = firstSpace == std::string::npos ? challengeStr : challengeStr.substr(0, firstSpace);
+    if (!std::regex_match(scheme, SCHEME_REGEX)) {
+        return false;
+    }
+    challenge["type"] = scheme;
+    return firstSpace == std::string::npos || ParseParameters(challengeStr.substr(firstSpace), challenge);
+}
+
+bool ProcessChallenge(const std::string& trimAuth, size_t challengeStart, size_t challengeEnd,
+    std::vector<std::unordered_map<std::string, std::string>>& challenges)
+{
+    RCP_LOGD("ProcessChallenge in.");
+    if (challengeStart >= challengeEnd || challengeEnd > trimAuth.length()) {
+        return false;
+    }
+    std::string challengeStr = TrimBlankAndTab(trimAuth.substr(challengeStart, challengeEnd - challengeStart));
+    std::unordered_map<std::string, std::string> challenge;
+    if (challengeStr.empty() || !ParseChallenge(challengeStr, challenge)) {
+        challenges.clear();
+        return false;
+    }
+    challenges.emplace_back(challenge);
+    return true;
+}
+
+bool IsNextSegmentAuthScheme(const std::string& str, size_t next)
+{
+    size_t nextNonSpace = str.find_first_not_of(' ', next + 1);
+    if (nextNonSpace == std::string::npos) {
+        return false;
+    }
+    size_t segmentEnd = std::min(str.find(' ', nextNonSpace), str.find(',', nextNonSpace));
+    if (segmentEnd == std::string::npos) {
+        segmentEnd = str.length();
+    }
+    std::string trimmed = TrimBlankAndTab(str.substr(nextNonSpace, segmentEnd - nextNonSpace));
+    // There should be no equal sign after the authentication scheme (the equal sign is only used for parameter names).
+    return !trimmed.empty() && trimmed.find('=') == std::string::npos;
+}
+
+size_t FindChallengeEnd(const std::string& str, size_t startPos)
+{
+    bool inQuotes = false;
+    const size_t len = str.length();
+    
+    for (size_t i = startPos; i < len; ++i) {
+        if (str[i] == QUOTES_CHAR) {
+            inQuotes = !inQuotes;
+            continue;
+        }
+        // Comma encountered outside of quotation marks, with a new authentication scheme following the comma.
+        if (!inQuotes && str[i] == ',' && IsNextSegmentAuthScheme(str, i)) {
+            RCP_LOGD("FindChallengeEnd end: %{public}d", static_cast<int>(i));
+            return i;
+        }
+    }
+    return len;
+}
+
+void ParseAuthHeader(const std::string& authHeader,
+    std::vector<std::unordered_map<std::string, std::string>>& challenges)
+{
+    RCP_LOGD("ParseAuthHeader in.");
+    challenges.clear();
+    std::string trimAuth = TrimBlankAndTab(authHeader);
+    if (trimAuth.empty() || !std::regex_match(trimAuth, AUTH_FORMAT)) {
+        RCP_LOGD("ParseAuthHeader not match auth regex.");
+        return;
+    }
+    size_t challengeStart = 0;
+    const size_t len = trimAuth.length();
+    while (challengeStart < len) {
+        size_t challengeEnd = FindChallengeEnd(trimAuth, challengeStart);
+        // Extract and address current challenges.
+        if (!ProcessChallenge(trimAuth, challengeStart, challengeEnd, challenges)) {
+            RCP_LOGD("ParseAuthHeader ProcessChallenge is fail.");
+            return;
+        }
+        // Move to the start of the next challenge (skip the comma).
+        challengeStart = (challengeEnd < len) ? challengeEnd + 1 : len;
+    }
+}
+} // namespace OHOS::NetStackExt::CommonUtils::AuthChallenge
 } // namespace OHOS::NetStackExt::CommonUtils

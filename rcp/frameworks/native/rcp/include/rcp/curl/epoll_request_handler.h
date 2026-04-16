@@ -42,8 +42,8 @@ public:
                        const TransferDoneCallback &responseCallback, const TransferCanceledCallback &cancelledCallback,
                        const TransferAbortedCallback &abortedCallback,
                        const TransferReadWriteTimeoutCallback &timeoutCallback,
-                       const std::shared_ptr<Response> &response, TransferErrorCallback errorCallback,
-                       const std::shared_ptr<Response> &errorResponse);
+                       const std::shared_ptr<Response> &response, const TransferErrorCallback &errorCallback,
+                       const std::shared_ptr<Response> &errorResponse, std::string &&cookieRepoIdent);
 
     /**
      * Use it to cancel a specific transfer
@@ -61,7 +61,10 @@ public:
     void ResumeReceiving(const TransferId &transferToResume, ResumedCallback resumedCallback);
 
     void Abort(const TransferId &transferToAbort);
-
+    void SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                    SetCookiesCallback &&setCookiesCallback);
+    void GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback);
+    void SetDefaultSessionFlag();
 private:
     std::shared_ptr<Synchronization::ManualResetEvent> stop_;
     ConnectionConfiguration connectionConfig_;
@@ -71,6 +74,8 @@ private:
     // here for call_once
     std::mutex initFlagMutex_;
     std::shared_ptr<std::atomic_bool> initFlag_ = std::make_shared<std::atomic_bool>(false);
+    std::atomic_bool isDefaultSession_ = false;
+    void SendIoTask();
 };
 } // namespace OHOS::NetStackExt::Rcp
 

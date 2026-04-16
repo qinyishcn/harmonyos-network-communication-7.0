@@ -71,6 +71,9 @@ public:
     void ReCreate() override;
     void SetDefaultNetworkListenerId(uint64_t id) override;
     void SetAsyncRunnerFlag() override;
+    void SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                    SetCookiesCallback &&setCookiesCallback) override;
+    void GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback) override;
 
 private:
     [[nodiscard]] static OnDataReceiveExtCallback MakeOnDataReceiveExtCallback(
@@ -78,6 +81,8 @@ private:
     static void SetOnDataReceiveExtCallbackForRequest(const std::shared_ptr<Request> &request);
     [[nodiscard]] static GetDataExtCallback MakeGetDataExtCallback(const GetDataCallback &getDataCallback);
     static void SetGetDataExtCallbackForRequest(const std::shared_ptr<Request> &request);
+
+    void SetDefaultSessionFlag() override;
 
     class SyncHttpHandlerImpl : public SyncHttpHandler {
     public:

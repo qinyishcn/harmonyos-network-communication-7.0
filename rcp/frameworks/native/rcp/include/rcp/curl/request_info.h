@@ -33,7 +33,8 @@ public:
                   TransferCanceledCallback cancelledCallback, TransferAbortedCallback abortedCallback,
                   TransferId transferId, TransferReadWriteTimeoutCallback timeoutCallback = nullptr,
                   std::shared_ptr<Response> response = nullptr, TransferErrorCallback errorCallback = nullptr,
-                  std::shared_ptr<Response> errorResponse = nullptr)
+                  std::shared_ptr<Response> errorResponse = nullptr,
+                  std::string &&cookieRepoIdent = "")
         : transferId(std::move(transferId)),
           easyHandle(easyHandle),
           startedCallback(std::move(startedCallback)),
@@ -43,7 +44,8 @@ public:
           timeoutCallback(std::move(timeoutCallback)),
           response(std::move(response)),
           errorCallback(std::move(errorCallback)),
-          errorResponse(std::move(errorResponse))
+          errorResponse(std::move(errorResponse)),
+          cookieRepoIdent(std::move(cookieRepoIdent))
     {
     }
 
@@ -57,6 +59,7 @@ public:
     std::shared_ptr<Response> response = nullptr;
     TransferErrorCallback errorCallback = nullptr;
     std::shared_ptr<Response> errorResponse = nullptr;
+    std::string cookieRepoIdent;
 };
 
 class CancelRequestTask {
@@ -98,6 +101,31 @@ public:
     }
 };
 
+class SetCookiesTask {
+public:
+    std::string identifier;
+    std::list<ResponseCookies> responseCookies;
+    SetCookiesCallback setCookiesCallback;
+
+    SetCookiesTask(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                   SetCookiesCallback &&setCookiesCallback)
+        : identifier(std::move(identifier)), responseCookies(std::move(responseCookies)),
+        setCookiesCallback(std::move(setCookiesCallback))
+    {
+    }
+};
+
+class GetCookiesTask {
+public:
+    std::string identifier;
+    GetCookiesCallback getCookiesCallback;
+
+    GetCookiesTask(std::string &&identifier, GetCookiesCallback &&getCookiesCallback)
+        : identifier(std::move(identifier)), getCookiesCallback(std::move(getCookiesCallback))
+    {
+    }
+};
+
 class RequestTask {
 public:
     std::optional<DoRequestTask> doRequest;
@@ -107,6 +135,8 @@ public:
     std::optional<ResumeSendingRequestTask> resumeSendingRequest;
     std::optional<ResumeReceivingRequestTask> resumeReceivingRequest;
     std::optional<ReCreateTask> reCreateRequest;
+    std::optional<SetCookiesTask> setCookiesRequest;
+    std::optional<GetCookiesTask> getCookiesRequest;
 
     RequestTask() = delete;
     RequestTask(DoRequestTask request) : doRequest(request) {}                                       /* NOLINT */
@@ -116,6 +146,8 @@ public:
     RequestTask(ResumeSendingRequestTask resumeRequest) : resumeSendingRequest(resumeRequest) {}     /* NOLINT */
     RequestTask(ResumeReceivingRequestTask resumeRequest) : resumeReceivingRequest(resumeRequest) {} /* NOLINT */
     RequestTask(ReCreateTask reCreateRequest) : reCreateRequest(reCreateRequest) {}                  /* NOLINT */
+    RequestTask(SetCookiesTask setCookiesRequest) : setCookiesRequest(setCookiesRequest) {}          /* NOLINT */
+    RequestTask(GetCookiesTask GetCookiesRequest) : getCookiesRequest(GetCookiesRequest) {}          /* NOLINT */
 };
 } // namespace OHOS::NetStackExt::Rcp
 #endif // REMOTE_COMMUNICATION_REQUEST_INFO_H

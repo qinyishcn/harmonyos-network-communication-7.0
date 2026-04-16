@@ -26,6 +26,8 @@ typedef struct Rcp_SessionOps {
     Rcp_Session *(*HMS_Rcp_CreateSession)(struct Rcp_SessionOps *ops, const Rcp_SessionConfiguration *configuration,
                                           uint32_t *errCode);
 
+    Rcp_Session *(*HMS_Rcp_GetDefaultSession)(struct Rcp_SessionOps *ops, uint32_t *errCode);
+
     char *(*HMS_Rcp_GetSessionId)(Rcp_Session *session);
     const Rcp_SessionConfiguration *(*HMS_Rcp_GetSessionConfiguration)(Rcp_Session *session);
 

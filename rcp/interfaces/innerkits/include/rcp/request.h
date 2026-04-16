@@ -19,6 +19,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <utility>
 
 #include "configuration.h"
@@ -61,6 +62,8 @@ public:
     void SetTransferRange(const TransferRange &range);
     void SetConfiguration(const Configuration &configuration);
     void AssociateData(const std::any &data);
+    void SetCookiesIdentifier(std::string &&identifier);
+    std::string &GetCookieRepoIdent();
     [[nodiscard]] std::string GetId() const;
     [[nodiscard]] Url GetUrl() const;
     [[nodiscard]] std::string GetMethod();
@@ -78,6 +81,7 @@ private:
     Url url_;
     std::string method_;
     std::shared_ptr<Headers> headers_;
+    std::string cookieRepoIdentifier_;
     // content is large, use ptr.
     std::shared_ptr<RequestContent> content_;
     RequestCookies cookies_;
@@ -85,6 +89,7 @@ private:
     Configuration configuration_;
     std::any associatedData_;
     RequestTracer::Trace trace_;
+    mutable std::shared_mutex associatedDataMutex_;
 };
 
 class RequestParser {
