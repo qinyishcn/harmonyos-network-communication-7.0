@@ -449,6 +449,11 @@ uint32_t CurlResponseParser::GetDataFromCurl(const std::shared_ptr<Response> &re
             response->AppendDebugInfo(
                 {DebugEvent::DST_ADDR, response->dstAddr_ + ":" + std::to_string(extendResponseInfo->dstPort)});
         }
+        if (collect.redirectCount) {
+            long redirectCount = 0;
+            CURL_GET_INFO(curl, CURLINFO_REDIRECT_COUNT, &redirectCount);
+            response->AppendDebugInfo({DebugEvent::REDIRECT_COUNT, std::to_string(redirectCount)});
+        }
     }
 
     return static_cast<uint32_t>(CURLE_OK);

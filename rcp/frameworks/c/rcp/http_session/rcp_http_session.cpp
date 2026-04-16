@@ -81,6 +81,7 @@ struct Rcp_HttpSession {
     Rcp_RequestHandler *handler = nullptr;
     Rcp_SyncRequestHandler *syncHandler = nullptr;
     std::shared_ptr<SafeRequestMap> cppRequests = std::make_shared<SafeRequestMap>();
+    bool isDefaultSession = false;
 };
 
 #define RCP_HTTP_SESSION(p) (static_cast<Rcp_HttpSession *>((p)->sessionPrivate))
@@ -331,6 +332,49 @@ static Rcp_Session *RcpHttpCreateSession(Rcp_SessionOps *ops, const Rcp_SessionC
     return session;
 }
 
+static Rcp_Session *HMS_Rcp_GetDefaultSession(Rcp_SessionOps *ops, uint32_t *errCode)
+{
+    if (!OHOS::NetStackExt::CommonUtils::HasInternetPermission()) {
+        *errCode = RCP_CODE_PERMISSION_DENIED;
+        return nullptr;
+    }
+    auto session = static_cast<Rcp_Session *>(malloc(sizeof(Rcp_Session)));
+    if (session == nullptr) {
+        RCP_C_LOGE("failed to alloc default session");
+        *errCode = RCP_CODE_NO_MEMORY;
+        return nullptr;
+    }
+
+    auto httpSession = new Rcp_HttpSession();
+    httpSession->isDefaultSession = true;
+    // Obtains the pointer to the session singleton.
+    httpSession->cppSession = g_rcpHttpSessionFactory->GetDefaultSessionRef();
+    if (strcpy_s(httpSession->id, RCP_SESSION_ID_LENGTH, httpSession->cppSession->GetId().c_str()) != EOK) {
+        RCP_C_LOGE("failed to copy default session id to cppSession");
+    }
+
+    httpSession->handler = RcpCreateHandlers(session, nullptr, errCode);
+    if (httpSession->handler == nullptr) {
+        delete httpSession;
+        free(session);
+        return nullptr;
+    }
+
+    httpSession->syncHandler = RcpCreateSyncHandlers(session, nullptr, errCode);
+    if (httpSession->syncHandler == nullptr) {
+        RcpDestroyHandlersChain(httpSession->handler);
+        delete httpSession;
+        free(session);
+        return nullptr;
+    }
+
+    session->sessionPrivate = static_cast<void *>(httpSession);
+    session->ops = ops;
+    *errCode = RCP_CODE_SUCCESS;
+    RCP_C_LOGD("get default session %{public}s", httpSession->id);
+    return session;
+}
+
 static char *RcpHttpGetSessionId(Rcp_Session *session)
 {
     if (!OHOS::NetStackExt::CommonUtils::HasInternetPermission()) {
@@ -342,6 +386,9 @@ static char *RcpHttpGetSessionId(Rcp_Session *session)
 static const Rcp_SessionConfiguration *RcpHttpGetSessionConfiguration(Rcp_Session *session)
 {
     if (!OHOS::NetStackExt::CommonUtils::HasInternetPermission()) {
+        return nullptr;
+    }
+    if (RCP_HTTP_SESSION(session)->isDefaultSession) {
         return nullptr;
     }
     return RCP_HTTP_SESSION(session)->configuration;
@@ -406,9 +453,14 @@ static uint32_t RcpHttpCloseSession(Rcp_Session **sessionIn)
     if (!OHOS::NetStackExt::CommonUtils::HasInternetPermission()) {
         return RCP_CODE_PERMISSION_DENIED;
     }
+
     Rcp_Session *session = *sessionIn;
-    RCP_CPP_SESSION(session)->Close();
-    RCP_C_LOGD("close session %{public}s", RCP_HTTP_SESSION(session)->id);
+    // Default session releases only the memory of this structure and does not perform the notification operation.
+    if (!RCP_HTTP_SESSION(session)->isDefaultSession) {
+        RCP_CPP_SESSION(session)->Close();
+        RCP_C_LOGD("close session %{public}s", RCP_HTTP_SESSION(session)->id);
+    }
+    // Release the reference. When all references are released, the session is automatically destructed.
     RCP_HTTP_SESSION(session)->cppSession = nullptr;
     RcpDestroyHandlersChain(static_cast<Rcp_RequestHandler *>(RCP_HTTP_SESSION(session)->handler));
     RcpDestroySyncHandlersChain(static_cast<Rcp_SyncRequestHandler *>(RCP_HTTP_SESSION(session)->syncHandler));
@@ -423,6 +475,7 @@ static void __attribute__((constructor)) HttpSessionConstructor()
 {
     static Rcp_SessionOps httpSessionOps = {
         .HMS_Rcp_CreateSession = RcpHttpCreateSession,
+        .HMS_Rcp_GetDefaultSession = HMS_Rcp_GetDefaultSession,
         .HMS_Rcp_GetSessionId = RcpHttpGetSessionId,
         .HMS_Rcp_GetSessionConfiguration = RcpHttpGetSessionConfiguration,
 

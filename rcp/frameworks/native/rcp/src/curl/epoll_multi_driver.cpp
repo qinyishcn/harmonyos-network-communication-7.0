@@ -20,16 +20,18 @@
 #include "rcp/curl/transfer_pause_state.h"
 #include "rcp/curl/curl_easy_helper.h"
 #include "rcp/default_network_listener.h"
+#include "rcp/curl/cookie_repo_map.h"
 
 namespace OHOS::NetStackExt::Rcp {
-
 static constexpr size_t MAX_EPOLL_EVENTS = 32;
 
 EpollMultiDriver::EpollMultiDriver(
     const std::shared_ptr<Synchronization::ManualResetEvent> &stop,
     const std::shared_ptr<Synchronization::ThreadSafeStorage<RequestTask>> &incomingQueue,
-    const ConnectionConfiguration &connectionConfig)
-    : stop_(stop), incomingQueue_(incomingQueue), connectionConfig_(connectionConfig)
+    const ConnectionConfiguration &connectionConfig, bool isDefaultSession)
+    : stop_(stop), incomingQueue_(incomingQueue), connectionConfig_(connectionConfig),
+      cookieMap_(isDefaultSession ? std::make_unique<CookieRepoMap>() : nullptr),
+      cookieFlushTime_(std::chrono::steady_clock::now())
 {
     RCP_LOGD("EpollMultiDriver in");
     Initialize();
@@ -143,12 +145,17 @@ bool EpollMultiDriver::Step(int waitEventsTimeoutMs)
 {
     epoll_event events[MAX_EPOLL_EVENTS];
     int eventsToHandle = poller_->Wait(events, MAX_EPOLL_EVENTS, waitEventsTimeoutMs);
+    const auto now = std::chrono::steady_clock::now();
+    if (cookieMap_ && now >= cookieFlushTime_ + cookieFlushInterval_) {
+        cookieFlushTime_ = now;
+        cookieMap_->FlushAll();
+    }
     if (eventsToHandle == -1 && errno == EBADF) {
         FlushCallback();
         return false;
     }
     if (eventsToHandle == -1 || eventsToHandle == 0) {
-        if (errno != 0 && errno != EINTR && errno != EAGAIN) {
+        if (errno != 0 && errno != EINTR && errno != EAGAIN && errno != EINPROGRESS) {
             RCP_LOGE("epoll result: %{public}d, errno: %{public}d", eventsToHandle, errno);
         }
         return true;
@@ -298,6 +305,11 @@ void EpollMultiDriver::StartRequestCallback(const DoRequestTask &transferRequest
     // The clientp pointer is set with CURLOPT_CLOSESOCKETDATA. item is the socket libcurl wants to be closed.
     curl_easy_setopt(transferRequest.easyHandle, CURLOPT_CLOSESOCKETFUNCTION, closeSocketCallback);
 
+    if (!transferRequest.cookieRepoIdent.empty() && cookieMap_) {
+        cookieMap_->ShareWithCookieRepo(transferRequest.easyHandle,
+                                        transferRequest.cookieRepoIdent);
+    }
+
     auto ret = curl_multi_add_handle(multi_, transferRequest.easyHandle);
     if (ret != CURLM_OK) {
         RCP_LOGE("Transfer %{public}s, curl_multi_add_handle err, ret = %{public}d %{public}s",
@@ -383,6 +395,28 @@ void EpollMultiDriver::ResumeRequestReceiving(const ResumeReceivingRequestTask &
     curl_easy_pause(transferRequest->easyHandle, static_cast<int>(pauseMask));
 }
 
+void EpollMultiDriver::SetCookies(const SetCookiesTask &setCookies)
+{
+    const std::list<ResponseCookies> &responseCookies = setCookies.responseCookies;
+    const std::string &identifier = setCookies.identifier.empty() ? "default" : setCookies.identifier;
+    if (cookieMap_ && cookieMap_->SetCookies(identifier, responseCookies)) {
+        setCookies.setCookiesCallback(NoErr);
+    } else {
+        setCookies.setCookiesCallback(Internal);
+    }
+}
+
+void EpollMultiDriver::GetCookies(const GetCookiesTask &getCookies)
+{
+    std::list<ResponseCookies> respCookies;
+    const std::string &identifier = getCookies.identifier.empty() ? "default" : getCookies.identifier;
+    if (cookieMap_ && cookieMap_->GetCookies(identifier, respCookies)) {
+        getCookies.getCookiesCallback(std::move(respCookies), NoErr);
+    } else {
+        getCookies.getCookiesCallback(std::move(respCookies), Internal);
+    }
+}
+
 void EpollMultiDriver::IncomingRequestCallback()
 {
     auto requestTasksToHandle = incomingQueue_->Flush();
@@ -401,6 +435,10 @@ void EpollMultiDriver::IncomingRequestCallback()
             StartRequestCallback(task.doRequest.value());
         } else if (task.reCreateRequest.has_value()) {
             ReCreateCallback();
+        } else if (task.setCookiesRequest.has_value()) {
+            SetCookies(task.setCookiesRequest.value());
+        } else if (task.getCookiesRequest.has_value()) {
+            GetCookies(task.getCookiesRequest.value());
         }
     }
 }
@@ -495,7 +533,10 @@ int EpollMultiDriver::MultiSocketCallback(curl_socket_t socket, int action, Curl
         case CURL_POLL_OUT:
         case CURL_POLL_INOUT:
             if (!socketContext) {
-                curl_multi_assign(multi_, socket, new CurlSocketContext(*poller_, socket, action));
+                auto context = new CurlSocketContext(*poller_, socket, action);
+                if (curl_multi_assign(multi_, socket, context) != CURLM_OK) {
+                    delete context;
+                }
             } else {
                 socketContext->Reassign(socket, action);
             }

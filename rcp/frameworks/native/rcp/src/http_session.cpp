@@ -146,6 +146,27 @@ void HttpSession::HttpHandlerImpl::Handle(const std::shared_ptr<Request> &reques
     requestProxy_->RunRequest(request, responseCallback);
 }
 
+void HttpSession::SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                             SetCookiesCallback &&setCookiesCallback)
+{
+    if (requestProxy_ == nullptr) {
+        RCP_LOGE("request proxy is nullptr");
+        setCookiesCallback(Internal);
+        return;
+    }
+    requestProxy_->SetCookies(std::move(identifier), std::move(responseCookies), std::move(setCookiesCallback));
+}
+
+void HttpSession::GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback)
+{
+    if (requestProxy_ == nullptr) {
+        RCP_LOGE("request proxy is nullptr");
+        getCookiesCallback(std::list<ResponseCookies>(), Internal);
+        return;
+    }
+    requestProxy_->GetCookies(std::move(identifier), std::move(getCookiesCallback));
+}
+
 std::shared_ptr<Response> HttpSession::SyncHttpHandlerImpl::Handle(const std::shared_ptr<Request> &request,
                                                                    uint32_t &errCode)
 {
@@ -474,6 +495,11 @@ HttpSession::HttpSession(SessionConfiguration configuration, std::shared_ptr<Req
 void HttpSession::SetDefaultNetworkListenerId(uint64_t id)
 {
     defaultNetworkListenerId_ = id;
+}
+
+void HttpSession::SetDefaultSessionFlag()
+{
+    requestProxy_->SetDefaultSessionFlag();
 }
 
 void HttpSession::SetAsyncRunnerFlag()

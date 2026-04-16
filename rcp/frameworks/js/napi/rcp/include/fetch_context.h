@@ -57,5 +57,14 @@ private:
     napi_threadsafe_function threadsafe = nullptr;
 #endif
 };
+
+struct PromiseCallbackParam {
+    napi_env env = nullptr;
+    napi_deferred deferred = nullptr;
+    std::string fetchId;
+    std::shared_ptr<Response> response;
+    uint32_t errCode = 0;
+    std::optional<ExtendResponseInfo> info = std::nullopt;
+};
 } // namespace OHOS::NetStackExt::Rcp
 #endif /* REMOTE_COMMUNICATION_FETCH_CONTEXT_H */

@@ -38,12 +38,13 @@ public:
     DefaultNetworkListener &operator=(DefaultNetworkListener &&) = delete;
 
     int32_t NetAvailable(sptr<NetManagerStandard::NetHandle> &netHandle) override;
-    int32_t NetConnectionPropertiesChange(sptr<NetManagerStandard::NetHandle> &netHandle,
-                                          const sptr<NetManagerStandard::NetLinkInfo> &info) override;
-    int32_t NetUnavailable() override;
     int32_t NetCapabilitiesChange(sptr<NetManagerStandard::NetHandle> &netHandle,
                                   const sptr<NetManagerStandard::NetAllCapabilities> &netAllCap) override;
+    int32_t NetConnectionPropertiesChange(sptr<NetManagerStandard::NetHandle> &netHandle,
+                                          const sptr<NetManagerStandard::NetLinkInfo> &info) override;
     int32_t NetLost(sptr<NetManagerStandard::NetHandle> &netHandle) override;
+    int32_t NetUnavailable() override;
+
     static void RegisterDefaultNetworkListenerOnce();
     static void UnregisterDefaultNetworkListener();
     [[nodiscard]] static std::optional<NetworkInfo> GetDefaultNetworkInfoInListenedResult();

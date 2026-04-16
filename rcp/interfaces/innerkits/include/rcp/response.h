@@ -62,6 +62,7 @@ enum class DebugEvent {
     SSL_DATA_OUT,
     SRC_ADDR,
     DST_ADDR,
+    REDIRECT_COUNT,
 };
 
 struct DebugInfo {
@@ -201,6 +202,8 @@ private:
     void AppendDebugInfo(const DebugInfo &infoToAppend);
     void AppendTraceEvent(const std::string &infoToAppend);
     void OnCancel();
+    void SetSessionType(bool isDefaulSession);
+    bool FromDefaultSession();
 
     /*
      * Request is large, use ptr.
@@ -244,6 +247,7 @@ private:
     bool shouldUseDefaultProxy_ = true;
     std::string srcAddr_;
     std::string dstAddr_;
+    bool isDefaultSession_ = false;
 };
 
 class ResponseParser {

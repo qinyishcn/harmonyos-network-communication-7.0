@@ -84,6 +84,9 @@ napi_value CreateNapiRcpError(napi_env env, uint32_t errorCode, const std::strin
                               const std::string &details = {});
 napi_value ThrowNapiError(napi_env env, Error error, const std::string &details = {});
 napi_value MakeResponseCookies(napi_env env, const std::list<ResponseCookies> &cookies);
+napi_value CreateChallengeObject(napi_env env, const std::unordered_map<std::string, std::string>& info);
+napi_value NapiAuthChallengeInfo(napi_env env, std::vector<std::unordered_map<std::string, std::string>>& challenges);
 
+void GetResponseCookiesFromValue(napi_env env, napi_value cookiesListNapi, std::list<ResponseCookies> &cookies);
 } // namespace OHOS::NetStackExt::Rcp
 #endif /* REMOTE_COMMUNICATION_NAPI_PARSER_H */

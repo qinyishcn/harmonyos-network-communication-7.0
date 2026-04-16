@@ -107,6 +107,17 @@ void NapiManager::NotifyNewSession(const std::shared_ptr<SessionContext> &sessio
     // else will not happen
 }
 
+void NapiManager::NotifyNewDefaultSession(const std::string &sessionId, const std::shared_ptr<Session> &defaultSession)
+{
+    if (defaultSession == nullptr) {
+        return;
+    }
+    auto sessionIt = defaultSessionMap_.find(sessionId);
+    if (sessionIt == defaultSessionMap_.end()) {
+        defaultSessionMap_.emplace(sessionId, defaultSession);
+    }
+}
+
 uint32_t NapiManager::NotifyFetch(const std::string &fetchId, napi_value requestNapi,
                                   std::shared_ptr<FetchContext> &fetchContext)
 {
@@ -122,7 +133,8 @@ void NapiManager::NotifyCancel(const std::string &sessionId)
     }
 }
 
-void NapiManager::NotifyCancel(const std::string &sessionId, const std::string &requestId)
+void NapiManager::NotifyCancel(const std::string &sessionId, const std::string &requestId,
+                               const std::shared_ptr<Session> &session)
 {
     std::vector<decltype(fetchMap_.end())> removeList;
     for (auto it = fetchMap_.begin(); it != fetchMap_.end(); ++it) {
@@ -130,7 +142,6 @@ void NapiManager::NotifyCancel(const std::string &sessionId, const std::string &
             removeList.emplace_back(it);
         }
     }
-    auto session = GetSessionById(sessionId);
     for (const auto it : removeList) {
         if (session && it->second->request) {
             session->Cancel(it->second->request);
@@ -150,6 +161,14 @@ void NapiManager::NotifyClose(const std::string &sessionId)
             }
         }
         sessionMap_.erase(sessionIt);
+    }
+}
+
+void NapiManager::NotifyCloseByDefaultSession(const std::string &sessionId)
+{
+    auto defaultSessionIt = defaultSessionMap_.find(sessionId);
+    if (defaultSessionIt != defaultSessionMap_.end()) {
+        defaultSessionMap_.erase(defaultSessionIt);
     }
 }
 
@@ -188,6 +207,11 @@ napi_value NapiManager::GetRequestNapiById(const std::string &id)
 
 std::shared_ptr<Session> NapiManager::GetSessionById(const std::string &id)
 {
+    auto defaultSessionIt = defaultSessionMap_.find(id);
+    if (defaultSessionIt != defaultSessionMap_.end()) {
+        auto defaultSession = defaultSessionIt->second;
+        return defaultSession;
+    }
     auto it = sessionMap_.find(id);
     if (it == sessionMap_.end()) {
         return nullptr;

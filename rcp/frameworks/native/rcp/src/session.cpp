@@ -29,6 +29,21 @@ std::string SessionFactory::GenerateId()
     return std::to_string(id++);
 }
 
+std::shared_ptr<Session> SessionFactory::GetDefaultSessionRef()
+{
+    static const SessionConfiguration sessionConfiguration;
+    std::lock_guard lock(defaultSessionMutex);
+    auto defaultSession = defaultSessionPtr.lock();
+    if (defaultSession == nullptr) {
+        RCP_LOGI("GetDefaultSessionRef init defaultSession");
+        defaultSession = std::make_unique<DefaultSessionFactory>(nullptr)->CreateSession(sessionConfiguration);
+        defaultSession->SetAsyncRunnerFlag();
+        defaultSession->SetDefaultSessionFlag();
+        defaultSessionPtr = defaultSession;
+    }
+    return defaultSession;
+}
+
 static std::shared_ptr<CurlRequestParser> g_requestParser = std::make_shared<CurlRequestParser>();
 static std::shared_ptr<CurlResponseParser> g_responseParser = std::make_shared<CurlResponseParser>();
 

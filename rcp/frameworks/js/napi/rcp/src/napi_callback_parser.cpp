@@ -40,7 +40,7 @@ OnDataReceiveExtCallback MakeOnDataReceiveCallback(napi_env env, napi_ref ref, c
         moduleId};
     auto currentThreadId = CommonUtils::GetCurrentThreadId();
     return [napiContext, currentThreadId](const std::shared_ptr<std::string> &data,
-                         DeferredDataReceiveCallbackResultCallback deferredResultCallback) -> void {
+                                          DeferredDataReceiveCallbackResultCallback deferredResultCallback) -> void {
         auto recorder = std::make_shared<NapiDataRecorder>(napiContext);
         recorder->RecordData(data, std::move(deferredResultCallback), currentThreadId);
     };
@@ -217,17 +217,27 @@ OnVoidCallback MakeOnVoidCallback(napi_env env, napi_ref ref, const std::string 
     if (ref == nullptr) {
         return {};
     }
-    return [env, ref, fetchId]() {
-        if (!ref || !NapiManager::GetInstance(env)->FetchIdIsValid(fetchId)) {
-            return;
+    auto currentThreadId = CommonUtils::GetCurrentThreadId();
+    auto threadSafeFunc = NapiManager::GetInstance(env)->GetThreadsafeFunc(fetchId);
+    auto moduleId = NapiManager::GetInstance(env)->GetModuleId();
+    return [env, ref, fetchId, threadSafeFunc, moduleId, currentThreadId]() -> void {
+        auto asyncHandler = [env, ref, fetchId]() {
+            if (!ref || !NapiManager::GetInstance(env)->FetchIdIsValid(fetchId)) {
+                return;
+            }
+            auto closeScope = [env](napi_handle_scope scope) { NapiUtils::CloseScope(env, scope); };
+            std::unique_ptr<napi_handle_scope__, decltype(closeScope)> scope(NapiUtils::OpenScope(env), closeScope);
+            auto func = NapiUtils::GetReference(env, ref);
+            if (NapiUtils::GetValueType(env, func) != napi_function) {
+                return;
+            }
+            NapiUtils::CallFunction(env, NapiUtils::GetUndefined(env), func, 0, nullptr);
+        };
+        if (CommonUtils::GetCurrentThreadId() != currentThreadId) {
+            NapiUtils::NapiCallThreadsafeFunction(env, threadSafeFunc, asyncHandler, moduleId);
+        } else {
+            asyncHandler();
         }
-        auto closeScope = [env](napi_handle_scope scope) { NapiUtils::CloseScope(env, scope); };
-        std::unique_ptr<napi_handle_scope__, decltype(closeScope)> scope(NapiUtils::OpenScope(env), closeScope);
-        auto func = NapiUtils::GetReference(env, ref);
-        if (NapiUtils::GetValueType(env, func) != napi_function) {
-            return;
-        }
-        NapiUtils::CallFunction(env, NapiUtils::GetUndefined(env), func, 0, nullptr);
     };
 }
 

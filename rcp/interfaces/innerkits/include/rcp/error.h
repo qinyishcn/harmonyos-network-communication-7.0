@@ -22,6 +22,7 @@ namespace OHOS::NetStackExt::Rcp {
 static constexpr const uint32_t ERROR_CODE_BASE = 1007900000;
 
 enum Error : uint32_t {
+    NoErr = 0,
     PermissionDenied = 201,
     Parameter = 401,
     InvalidParameter = ERROR_CODE_BASE + 401,
@@ -41,6 +42,7 @@ enum Error : uint32_t {
     CannotCreateDirectory = ERROR_CODE_BASE + 987,
     CellularCannotEstablishLink = ERROR_CODE_BASE + 986,
     FileSystem = ERROR_CODE_BASE + 985,
+    ForbiddenCleartext = ERROR_CODE_BASE + 201,
 };
 
 static constexpr const uint32_t PERMISSION_DENIED = Error::PermissionDenied;

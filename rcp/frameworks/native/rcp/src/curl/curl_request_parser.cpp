@@ -584,6 +584,18 @@ uint32_t CurlRequestParser::SetTransferConfiguration(CURL *curl, const std::shar
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETFUNCTION, OpenSocket);
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETDATA, response.get());
     }
+
+    if (request->configuration_.transferConfiguration.connectionReusePolicy == ConnectionReusePolicy::BALANCED) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_BALANCED_CONNECTION, 1L);
+    } else if (
+        request->configuration_.transferConfiguration.connectionReusePolicy == ConnectionReusePolicy::FORBIDDEN) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_FRESH_CONNECT, 1L);
+    }
+    return SetHTTP3Support(curl, request);
+}
+
+uint32_t CurlRequestParser::SetHTTP3Support(CURL *curl, const std::shared_ptr<Request> &request)
+{
     return static_cast<uint32_t>(CURLE_OK);
 }
 
@@ -1118,6 +1130,9 @@ uint32_t CurlRequestParser::SetDnsOptions(CURL *curl, const std::shared_ptr<Resp
     CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_ARES_SOCKET_FUNCTION, &functions);
 #endif
     auto request = response->request_;
+    if (response->FromDefaultSession()) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_DNS_CACHE_TIMEOUT, 0);
+    }
     if (request->configuration_.dnsConfiguration.dnsRules == nullptr) {
         return static_cast<uint32_t>(CURLE_OK);
     }
@@ -1550,6 +1565,11 @@ CURLcode CurlRequestParser::SSLCaDirProcess(CURL *curl, void *ctx, void *user)
     auto sslCtx = reinterpret_cast<SSL_CTX *>(ctx);
     if (!sslCtx) {
         return CURLE_OK;
+    }
+    for (const auto &path : request->configuration_.securityConfiguration.externCaPath) {
+        if (access(path.c_str(), F_OK) == 0) {
+            SSL_CTX_load_verify_locations(sslCtx, nullptr, path.c_str());
+        }
     }
     if (NetManagerStandard::NetworkSecurityConfig::GetInstance().TrustUser0Ca()) {
         if (access(USER_CERT_ROOT_PATH, F_OK) == 0) {

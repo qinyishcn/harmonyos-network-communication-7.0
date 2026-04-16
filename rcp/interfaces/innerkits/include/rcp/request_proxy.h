@@ -37,6 +37,10 @@ public:
     virtual void Close() = 0;
     virtual void ReCreate() = 0;
     virtual void SetAsyncRunnerFlag() = 0;
+    virtual void SetDefaultSessionFlag() = 0;
+    virtual void SetCookies(std::string &&identifier, std::list<ResponseCookies> &&responseCookies,
+                            SetCookiesCallback &&setCookiesCallback) = 0;
+    virtual void GetCookies(std::string &&identifier, GetCookiesCallback &&getCookiesCallback) = 0;
     virtual ~RequestProxy() = default;
 
 protected:
