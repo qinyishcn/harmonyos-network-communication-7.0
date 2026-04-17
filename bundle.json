@@ -21,7 +21,9 @@
     "name": "remote_communication",
     "subsystem": "communication",
     "syscap": [
-      "SystemCapability.Collaboration.RemoteCommunication"
+      "SystemCapability.Collaboration.RemoteCommunication",
+      "SystemCapability.Security.Huks.Core",
+      "SystemCapability.Security.Huks.Extension"
     ],
     "adapted_system_type": [
       "standard"
@@ -61,7 +63,8 @@
         "openssl",
         "bundle_framework",
         "json",
-        "cares"
+        "cares",
+        "huks"
       ],
       "third_party": [
         "libbpf",
