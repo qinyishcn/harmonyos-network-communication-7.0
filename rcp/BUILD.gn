@@ -129,13 +129,15 @@ collaboration_rcp_native_external_deps = [
   "curl:curl_shared_http3",
   "bounds_checking_function:libsec_shared",
   "init:libbegetutil",
-  "json:nlohmann_json_static"
+  "json:nlohmann_json_static",
+  "huks:libhukssdk",
 ]
 collaboration_rcp_native_include_dirs = [
   "frameworks/native/rcp/include",
   "frameworks/native/synchronization/include",
   "interfaces/innerkits/include",
   "utils/include",
+  "//base/security/huks/interfaces/inner_api/huks_standard/main/include",
 ]
 
 ohos_shared_library("rcp_dfx") {
@@ -198,6 +200,7 @@ ohos_shared_library("collaboration_rcp_native") {
   ]
   external_deps = collaboration_rcp_native_external_deps
   external_deps += [ "cares:c_ares" ]
+  
   if (network_communication_http_boringssl) {
     external_deps += [
       "netmanager_enhanced:ssl_boringssl",
