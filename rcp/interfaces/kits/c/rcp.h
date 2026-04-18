@@ -21,7 +21,7 @@
  *
  * Support http session capability temporarily.
  *
- * @since 5.0.0(12)
+ * @since 12
  */
 
 /**
@@ -32,7 +32,7 @@
  *
  * @library librcp_c.so
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 #ifndef NDK_INCLUDE_RCP_H
 #define NDK_INCLUDE_RCP_H
@@ -48,69 +48,69 @@ extern "C" {
 
 /**
  * @brief Max length of request id
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_MAX_REQUEST_ID_LEN 32
 /**
  * @brief Max length of content type
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_MAX_CONTENT_TYPE_LEN 64
 /**
  * @brief Max length of file name
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_MAX_FILENAME_LEN 128
 /**
  * @brief Max length of path
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_MAX_PATH_LEN 128
 
 /**
  * @brief HTTP get method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_GET "GET"
 /**
  * @brief HTTP head method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_HEAD "HEAD"
 /**
  * @brief HTTP options method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_OPTIONS "OPTIONS"
 /**
  * @brief HTTP trace method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_TRACE "TRACE"
 /**
  * @brief HTTP delete method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_DELETE "DELETE"
 /**
  * @brief HTTP post method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_POST "POST"
 /**
  * @brief HTTP put method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_PUT "PUT"
 /**
  * @brief HTTP patch method
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_METHOD_PATCH "PATCH"
 
 /**
  * @brief Form value type
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_FormValueType {
     /** Indicates the INT32 data type. */
@@ -132,13 +132,13 @@ typedef enum Rcp_FormValueType {
  * @param out out data
  * @param size size
  * @return Returns -1 for error, 0 to stop transfer
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef int (*Rcp_GetDataCallback)(char *out, uint32_t size);
 
 /**
  * @brief Content or path or type of callback. Used to distinguish the data used in {@link Rcp_ContentOrPathOrCallback}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_ContentOrPathOrCallbackType {
     /** Indicates the content type. */
@@ -151,7 +151,7 @@ typedef enum Rcp_ContentOrPathOrCallbackType {
 
 /**
  * @brief Buffer
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Buffer {
     /** Content. Buffer will not be copied. */
@@ -162,7 +162,7 @@ typedef struct Rcp_Buffer {
 
 /**
  * @brief Simple form data field values used in {@link Rcp_FormFieldFileValue}
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ContentOrPathOrCallback {
     /** Data type. */
@@ -179,7 +179,7 @@ typedef struct Rcp_ContentOrPathOrCallback {
 
 /**
  * @brief Multi-part value type. Used to distinguish the data used in {@link Rcp_MultipartFormFieldValue}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_MultipartValueType {
     /** Indicates that {@link Rcp_FormFieldValue} is used. */
@@ -190,7 +190,7 @@ typedef enum Rcp_MultipartValueType {
 
 /**
  * @brief Form field file value.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_FormFieldFileValue {
     /** Multi-part form data content type. */
@@ -203,7 +203,7 @@ typedef struct Rcp_FormFieldFileValue {
 
 /**
  * @brief Simple form data field value, see {@link Rcp_Form} and {@link Rcp_MultipartFormFieldValue}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_FormFieldValue {
     /** Indicates the data type used in union. */
@@ -225,7 +225,7 @@ typedef struct Rcp_FormFieldValue {
 
 /**
  * @brief Multipart form filed value，used in {@link Rcp_MultipartForm}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_MultipartFormFieldValue {
     /** Indicates the data type used in union. */
@@ -242,7 +242,7 @@ typedef struct Rcp_MultipartFormFieldValue {
 
 /**
  * @brief Content type. Used to distinguish the data used in {@link Rcp_RequestContent}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_ContentType {
     /** String */
@@ -257,18 +257,18 @@ typedef enum Rcp_ContentType {
 
 /**
  * @brief Simple form.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Form Rcp_Form;
 /**
  * @brief Multi-part form.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_MultipartForm Rcp_MultipartForm;
 
 /**
  * @brief Request content.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_RequestContent {
     /** Indicates the data type used in union. */
@@ -289,14 +289,14 @@ typedef struct Rcp_RequestContent {
  * @brief Creates a form.
  *
  * @return Rcp_Form* Pointer to {@link Rcp_Form}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Form *HMS_Rcp_CreateForm(void);
 /**
  * @brief Destroys a form.
  *
  * @param form A Form to be destroyed. Pointer to {@link Rcp_Form}.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyForm(Rcp_Form *form);
 /**
@@ -306,7 +306,7 @@ void HMS_Rcp_DestroyForm(Rcp_Form *form);
  * @param key Key.
  * @param value Value.
  * @return uint32_t 0 - success. 401 - Parameter error. 1007900027 - Out of memory.
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_SetFormValue(Rcp_Form *form, const char *key, const Rcp_FormFieldValue *value);
 /**
@@ -315,7 +315,7 @@ uint32_t HMS_Rcp_SetFormValue(Rcp_Form *form, const char *key, const Rcp_FormFie
  * @param form Pointer to {@link Rcp_Form}.
  * @param key Key.
  * @return Rcp_FormFieldValue* Value. Pointer to {@link Rcp_FormFieldValue}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_FormFieldValue *HMS_Rcp_GetFormValue(Rcp_Form *form, const char *key);
 
@@ -323,14 +323,14 @@ Rcp_FormFieldValue *HMS_Rcp_GetFormValue(Rcp_Form *form, const char *key);
  * @brief Creates a multi-part form.
  *
  * @return Rcp_MultipartForm* Pointer to {@link Rcp_MultipartForm}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_MultipartForm *HMS_Rcp_CreateMultipartForm(void);
 /**
  * @brief Destroys a multi-part form.
  *
  * @param multipartForm A multi-part form to be destroyed. Pointer to {@link Rcp_MultipartForm}.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyMultipartForm(Rcp_MultipartForm *multipartForm);
 /**
@@ -340,7 +340,7 @@ void HMS_Rcp_DestroyMultipartForm(Rcp_MultipartForm *multipartForm);
  * @param key Key.
  * @param value Value.
  * @return uint32_t 0 - success. 401 - Parameter error. 1007900027 - Out of memory.
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_SetMultipartFormValue(Rcp_MultipartForm *multipartForm, const char *key,
                                        const Rcp_MultipartFormFieldValue *value);
@@ -350,19 +350,19 @@ uint32_t HMS_Rcp_SetMultipartFormValue(Rcp_MultipartForm *multipartForm, const c
  * @param multipartForm Pointer to {@link Rcp_MultipartForm}.
  * @param key Key.
  * @return Rcp_MultipartFormFieldValue* Pointer to {@link Rcp_MultipartFormFieldValue}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_MultipartFormFieldValue *HMS_Rcp_GetMultipartFormValue(Rcp_MultipartForm *multipartForm, const char *key);
 
 /**
  * @brief Headers of the request or response.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Headers Rcp_Headers;
 
 /**
  * @brief The value type of the header map of the request or response.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_HeaderValue {
     /** Value */
@@ -373,7 +373,7 @@ typedef struct Rcp_HeaderValue {
 
 /**
  * @brief All key-value pairs of the headers of the request or response.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_HeaderEntry {
     /** Key */
@@ -388,14 +388,14 @@ typedef struct Rcp_HeaderEntry {
  * @brief Creates headers for a request or response.
  *
  * @return Rcp_Headers* Pointer to {@link Rcp_Headers}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Headers *HMS_Rcp_CreateHeaders(void);
 /**
  * @brief Destroys the headers of a request or response.
  *
  * @param headers Pointer to the {@link Rcp_Headers} to be destroyed.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyHeaders(Rcp_Headers *headers);
 /**
@@ -405,7 +405,7 @@ void HMS_Rcp_DestroyHeaders(Rcp_Headers *headers);
  * @param name Key.
  * @param value Value.
  * @return uint32_t 0 - success. 401 - Parameter error. 1007900027 - Out of memory.
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_SetHeaderValue(Rcp_Headers *headers, const char *name, const char *value);
 /**
@@ -414,7 +414,7 @@ uint32_t HMS_Rcp_SetHeaderValue(Rcp_Headers *headers, const char *name, const ch
  * @param headers Pointer to {@link Rcp_Headers}.
  * @param name Key.
  * @return Rcp_HeaderValue* Pointer to the obtained {@link Rcp_HeaderValue}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_HeaderValue *HMS_Rcp_GetHeaderValue(Rcp_Headers *headers, const char *name);
 /**
@@ -422,32 +422,32 @@ Rcp_HeaderValue *HMS_Rcp_GetHeaderValue(Rcp_Headers *headers, const char *name);
  *
  * @param headers Pointer to {@link Rcp_Headers}.
  * @return Rcp_HeaderEntry* Pointers to all obtained key-value pairs {@link Rcp_HeaderEntry}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_HeaderEntry *HMS_Rcp_GetHeaderEntries(Rcp_Headers *headers);
 /**
  * @brief Destroys all key-value pairs obtained in {@link HMS_Rcp_GetHeaderEntries}.
  *
  * @param headerEntry Pointer to the {@link Rcp_HeaderEntry} to be destroyed.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyHeaderEntries(Rcp_HeaderEntry *headerEntry);
 
 /**
  * @brief Maximum length of an IP address.
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_IP_MAX_LEN 40
 
 /**
  * @brief Maximum length of a host name.
- * @since 5.0.0(12)
+ * @since 12
  */
 #define RCP_HOST_MAX_LEN 256
 
 /**
  * @brief Enumeration type. Authentication type for the server. If not set, negotiate with the server.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_AuthenticationType {
     /** Auto */
@@ -462,7 +462,7 @@ typedef enum Rcp_AuthenticationType {
 
 /**
  * @brief Credentials. Some servers or proxy servers require this.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Credential {
     /** The username of the credential. The default value is "". */
@@ -473,7 +473,7 @@ typedef struct Rcp_Credential {
 
 /**
  * @brief Server authentication.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ServerAuthentication {
     /** The credentials for the server. */
@@ -486,13 +486,13 @@ typedef struct Rcp_ServerAuthentication {
  * @brief Function pointer for determining whether the host uses a proxy
  * @param url Requested URL.
  * @return bool Returns whether a proxy is used.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef bool (*Rcp_ExclusionFunction)(const char *url);
 
 /**
  * @brief Urls, used to determine if the host is using a proxy.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Urls {
     /** Matched url */
@@ -503,7 +503,7 @@ typedef struct Rcp_Urls {
 
 /**
  * @brief Exclusion value type. Used to distinguish the data used in {@link Rcp_Exclusions}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_ExclusionsValueType {
     /** Urls in {@link Rcp_Exclusions} */
@@ -515,7 +515,7 @@ typedef enum Rcp_ExclusionsValueType {
 /**
  * @brief If the {@link Rcp_Request.url} matches the {@link Rcp_Exclusions} rule, the {@link Rcp_Request} will not use a
  * proxy.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Exclusions {
     /** Indicates the data type used in union. */
@@ -530,7 +530,7 @@ typedef struct Rcp_Exclusions {
 
 /**
  * @brief Client certificate type.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_CertType {
     /** PEM cert type */
@@ -543,7 +543,7 @@ typedef enum Rcp_CertType {
 
 /**
  * @brief Certificate authority(CA) which is used to verify the remote server's identification.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_CertificateAuthority {
     /** Certificate Authority certificates bundle used to verify the peer. It should be in PEM format. */
@@ -563,7 +563,7 @@ typedef struct Rcp_CertificateAuthority {
 /**
  * @brief Client certificate which is sent to the remote server, the the remote server will use it to verify the
  * client's identification.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ClientCertificate {
     /** Client certificate content. It should be in 'PEM', 'DER' or 'P12' format. */
@@ -581,7 +581,7 @@ typedef struct Rcp_ClientCertificate {
 /**
  * @brief Remote validation type. used to distinguish the CA that is validating the identity of the remote server is
  * described in {@link Rcp_SecurityConfiguration}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_RemoteValidationType {
     /** System validation */
@@ -594,7 +594,7 @@ typedef enum Rcp_RemoteValidationType {
 
 /**
  * @brief Security configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SecurityConfiguration {
     /** Remote authentication method Type */
@@ -619,7 +619,7 @@ typedef struct Rcp_SecurityConfiguration {
  * Tunnel or tunneling means that an HTTP CONNECT request is sent to the proxy, asking it to connect to a remote host on
  * a specific port number and then the traffic is just passed through the proxy. 'auto' means create tunnel for HTTPS,
  * and not to create for HTTP. 'always' means always create tunnel.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_ProxyTunnelMode {
     /** Auto */
@@ -630,7 +630,7 @@ typedef enum Rcp_ProxyTunnelMode {
 
 /**
  * @brief Custom proxy configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_WebProxy {
     /** Indicates the URL of the proxy server. If you do not set port explicitly, port will be 1080. */
@@ -648,7 +648,7 @@ typedef struct Rcp_WebProxy {
 
 /**
  * @brief This interface is used in {@link Rcp_DnsServers}, indicates a DNS server address and port.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_IpAndPort {
     /** Indicates an IPv4 or IPv6 address. */
@@ -659,7 +659,7 @@ typedef struct Rcp_IpAndPort {
 
 /**
  * @brief One of the types in {@link Rcp_DnsConfiguration.dnsRules}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_DnsServers {
     /** Ip and port */
@@ -670,7 +670,7 @@ typedef struct Rcp_DnsServers {
 
 /**
  * @brief Specifies the IP address group used in the static DNS rule {@link Rcp_StaticDnsRuleItem}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_IpAddress {
     /** IP address */
@@ -681,7 +681,7 @@ typedef struct Rcp_IpAddress {
 
 /**
  * @brief Describes a single static dns rule.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_StaticDnsRuleItem {
     /** Indicates a hostname. */
@@ -694,7 +694,7 @@ typedef struct Rcp_StaticDnsRuleItem {
 
 /**
  * @brief One of the types in {@link Rcp_DnsConfiguration.dnsRules}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_StaticDnsRule {
     /** Single static dns rule */
@@ -708,14 +708,14 @@ typedef struct Rcp_StaticDnsRule {
  * @param host Host name.
  * @param port Port.
  * @return Rcp_IpAddress* Pointer to {@link Rcp_IpAddress}. IP addresses based on hostname and port.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef Rcp_IpAddress *(*Rcp_DynamicDnsRuleFunction)(const char *host, uint16_t port);
 
 /**
  * @brief Dns rule type. Used to distinguish the type of dns rule used in {@link Rcp_DnsRule}.
  *
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_DnsRuleType {
     /** Dns Servers */
@@ -728,7 +728,7 @@ typedef enum Rcp_DnsRuleType {
 
 /**
  * @brief Dns rule configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_DnsRule {
     /** Indicates the data type used in union. */
@@ -748,7 +748,7 @@ typedef struct Rcp_DnsRule {
  * @param usrObject User defined object.
  * @param data Response body.
  * @return size_t the length of response body.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef size_t (*Rcp_OnDataReceiveCallbackFunc)(void *usrObject, const char *data);
 /**
@@ -756,26 +756,26 @@ typedef size_t (*Rcp_OnDataReceiveCallbackFunc)(void *usrObject, const char *dat
  * @param usrObject User defined object.
  * @param totalSize total size
  * @param transferredSize transferred size
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef void (*Rcp_OnProgressCallbackFunc)(void *usrObject, uint64_t totalSize, uint64_t transferredSize);
 /**
  * @brief Callback called when all requests are received.
  * @param usrObject User defined object.
  * @param headers Headers of the received requests, which points to the pointer of {@link Rcp_Headers}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef void (*Rcp_OnHeaderReceiveCallbackFunc)(void *usrObject, Rcp_Headers *headers);
 /**
  * @brief Empty callback function for requested DataEnd or Canceled event callback
  * @param usrObject User defined object.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef void (*Rcp_OnVoidCallbackFunc)(void *usrObject);
 
 /**
  * @brief Callback configuration configured in {@link Rcp_EventsHandler} when data is received.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_OnDataReceiveCallback {
     /** Callback function for receiving data */
@@ -786,7 +786,7 @@ typedef struct Rcp_OnDataReceiveCallback {
 
 /**
  * @brief Callback configuration during receiving and sending configured in {@link Rcp_EventsHandler}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_OnProgressCallback {
     /** Callback function during receiving and sending */
@@ -797,7 +797,7 @@ typedef struct Rcp_OnProgressCallback {
 
 /**
  * @brief Callback configuration for received headers configured in {@link Rcp_EventsHandler}
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_OnHeaderReceiveCallback {
     /** Callback function for received headers */
@@ -808,7 +808,7 @@ typedef struct Rcp_OnHeaderReceiveCallback {
 
 /**
  * @brief 在{@link Rcp_EventsHandler}中配置的DataEnd或Canceled事件回调配置
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_OnVoidCallback {
     /** DataEnd or Canceled event callback function */
@@ -819,7 +819,7 @@ typedef struct Rcp_OnVoidCallback {
 
 /**
  * @brief Callbacks to watch different events.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_EventsHandler {
     /** Callback function when the response body is received */
@@ -838,7 +838,7 @@ typedef struct Rcp_EventsHandler {
 
 /**
  * @brief Timeout configuration for requests
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Timeout {
     /** Connection timeout interval. The default value is 60000 ms. */
@@ -849,7 +849,7 @@ typedef struct Rcp_Timeout {
 
 /**
  * @brief DNS configuration on HTTPS If set, the address resolved by the DOH dns server is preferred.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_DnsOverHttps {
     /** URL of the DOH server */
@@ -861,7 +861,7 @@ typedef struct Rcp_DnsOverHttps {
 /**
  * @brief Request path preference.
  * This is only a suggestion of the caller, and the system decides which path to use.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_PathPreference {
     /** No preference */
@@ -874,7 +874,7 @@ typedef enum Rcp_PathPreference {
 
 /**
  * @brief Transfer configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_TransferConfiguration {
     /** Whether to automatically follow HTTP redirect response. True by default. */
@@ -889,7 +889,7 @@ typedef struct Rcp_TransferConfiguration {
 
 /**
  * @brief Specify which request-processing events to collect. The collected events can be examined via response object.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_InfoToCollect {
     /** Whether to collect unclassified textual events. Default is false. */
@@ -910,7 +910,7 @@ typedef struct Rcp_InfoToCollect {
 
 /**
  * @brief Tracing configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_TracingConfiguration {
     /**
@@ -928,7 +928,7 @@ typedef struct Rcp_TracingConfiguration {
 
 /**
  * @brief Proxy type. Used to distinguish different proxy configurations.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_ProxyType {
     /** System proxy */
@@ -941,7 +941,7 @@ typedef enum Rcp_ProxyType {
 
 /**
  * @brief Proxy configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ProxyConfiguration {
     /** Distinguish the proxy type used by the request */
@@ -952,7 +952,7 @@ typedef struct Rcp_ProxyConfiguration {
 
 /**
  * @brief Name resolution configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_DnsConfiguration {
     /**
@@ -968,7 +968,7 @@ typedef struct Rcp_DnsConfiguration {
 
 /**
  * @brief Request configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Configuration {
     /** Transfer configuration. */
@@ -988,7 +988,7 @@ typedef struct Rcp_Configuration {
 /**
  * @brief HTTP transfer ranges. The setting is converted to the HTTP Range header.
  * An HTTP request with range header asks the server to send back only a portion of an HTTP response.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_TransferRange {
     /** Transfer start position. */
@@ -1006,13 +1006,13 @@ typedef struct Rcp_TransferRange {
 /**
  * @brief Request cookies.
  * Allow you to specify all cookies you need in one object as follows: {'name1': 'value1', 'name2': 'value2'}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_RequestCookies Rcp_RequestCookies;
 
 /**
  * @brief Request.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Request {
     /** The unique id for every single request. Generated by system. */
@@ -1038,7 +1038,7 @@ typedef struct Rcp_Request {
 
 /**
  * @brief Describes all cookie key-value pairs of the request.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_RequestCookieEntry {
     /** Key */
@@ -1053,14 +1053,14 @@ typedef struct Rcp_RequestCookieEntry {
  * @brief Creates a request.
  * @param url Request url.
  * @return Rcp_Request* Pointer to {@link Rcp_Request}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Request *HMS_Rcp_CreateRequest(const char *url);
 
 /**
  * @brief Destroys a request.
  * @param request Pointer to the {@link Rcp_Request} to be destroyed.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyRequest(Rcp_Request *request);
 
@@ -1068,7 +1068,7 @@ void HMS_Rcp_DestroyRequest(Rcp_Request *request);
  * @brief Creates empty request cookies.
  *
  * @return Pointer to the created {@link Rcp_RequestCookies}.
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_RequestCookies *HMS_Rcp_CreateRequestCookies(void);
 
@@ -1076,7 +1076,7 @@ Rcp_RequestCookies *HMS_Rcp_CreateRequestCookies(void);
  * @brief Destroys request cookies.
  *
  * @param cookies Pointer to the {@link Rcp_RequestCookies} to be destroyed.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyRequestCookies(Rcp_RequestCookies *cookies);
 
@@ -1087,7 +1087,7 @@ void HMS_Rcp_DestroyRequestCookies(Rcp_RequestCookies *cookies);
  * @param name name.
  * @param value value.
  * @return uint32_t 0 - success. 401 - Parameter error. 1007900027 - Out of memory.
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_SetRequestCookieValue(Rcp_RequestCookies *cookies, const char *name, const char *value);
 
@@ -1097,7 +1097,7 @@ uint32_t HMS_Rcp_SetRequestCookieValue(Rcp_RequestCookies *cookies, const char *
  * @param cookies Pointer to {@link Rcp_RequestCookies}.
  * @param name Key.
  * @return char* The value of the request cookie.
- * @since 5.0.0(12)
+ * @since 12
  */
 char *HMS_Rcp_GetRequestCookieValue(Rcp_RequestCookies *cookies, const char *name);
 
@@ -1105,7 +1105,7 @@ char *HMS_Rcp_GetRequestCookieValue(Rcp_RequestCookies *cookies, const char *nam
  * @brief Obtains all key-value pairs in request cookies.
  * @param cookies Pointer to {@link Rcp_RequestCookies}
  * @return Rcp_RequestCookieEntry* Pointer to {@link Rcp_RequestCookieEntry}
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_RequestCookieEntry *HMS_Rcp_GetRequestCookieEntries(Rcp_RequestCookies *cookies);
 
@@ -1113,14 +1113,14 @@ Rcp_RequestCookieEntry *HMS_Rcp_GetRequestCookieEntries(Rcp_RequestCookies *cook
  * @brief Destroys all key-value pairs related to request cookies obtained from the
  * {@link HMS_Rcp_GetRequestCookieValue}.
  * @param cookieEntry Pointer to {@link Rcp_RequestCookieEntry}.
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyRequestCookieEntries(Rcp_RequestCookieEntry *cookieEntry);
 
 /**
  * @brief Status code of the response to the request.
  *
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_StatusCode {
     /** 0 */
@@ -1200,7 +1200,7 @@ typedef enum Rcp_StatusCode {
 /**
  * @brief Describes the event type of the debugging information.
  *
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_DebugEvent {
     /** Text event */
@@ -1222,7 +1222,7 @@ typedef enum Rcp_DebugEvent {
 /**
  * @brief Describes the structure of the debugging information stored in {@link Rcp_Response}.
  *
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_DebugInfo {
     /** Debug event type */
@@ -1235,7 +1235,7 @@ typedef struct Rcp_DebugInfo {
 
 /**
  * @brief Describes the type of cookie attribute in {@link Rcp_Response}
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_CookieAttributes Rcp_CookieAttributes;
 
@@ -1245,13 +1245,13 @@ typedef struct Rcp_CookieAttributes Rcp_CookieAttributes;
  * @param cookieAttributes Pointer to {@link Rcp_CookieAttributes}
  * @param name Key
  * @return char* Value in the cookie attribute
- * @since 5.0.0(12)
+ * @since 12
  */
 const char *HMS_Rcp_GetResponseCookieAttrValue(Rcp_CookieAttributes *cookieAttributes, const char *name);
 
 /**
  * @brief Response cookie attribute entry
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_CookieAttributeEntry {
     /** key */
@@ -1267,7 +1267,7 @@ typedef struct Rcp_CookieAttributeEntry {
  *
  * @param cookieAttributes Pointer refer to {@link Rcp_CookieAttributes}
  * @return {@link Rcp_CookieAttributeEntry} Response CookieAttributes List
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_CookieAttributeEntry *HMS_Rcp_GetResponseCookieAttrEntries(Rcp_CookieAttributes *cookieAttributes);
 
@@ -1275,13 +1275,13 @@ Rcp_CookieAttributeEntry *HMS_Rcp_GetResponseCookieAttrEntries(Rcp_CookieAttribu
  * @brief Release Response CookieAttributes List
  *
  * @param entries pointer refer to {@link Rcp_CookieAttributeEntry}
- * @since 5.0.0(12)
+ * @since 12
  */
 void HMS_Rcp_DestroyResponseCookieAttrEntries(Rcp_CookieAttributeEntry *entries);
 
 /**
  * @brief Describe response cookies in {@link Rcp_Response}.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ResponseCookies {
     /** Response cookie name. */
@@ -1316,7 +1316,7 @@ typedef struct Rcp_ResponseCookies {
 /**
  * @brief Response timing information. It will be collected in {@link Rcp_Response.timeInfo} and
  * {@link Rcp_TracingConfiguration.collectTimeInfo} decides whether to collect it.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_TimeInfo {
     /** The total time in milliseconds for the HTTP transfer, including name resolving, TCP connect etc. */
@@ -1339,7 +1339,7 @@ typedef struct Rcp_TimeInfo {
 
 /**
  * @brief Response.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Response Rcp_Response;
 
@@ -1385,13 +1385,13 @@ typedef struct Rcp_Response Rcp_Response;
  * 1007900998 - Method not supported.
  * 1007900999 - Internal Error.
  * Others - 1007900000 + CURL_ERROR_CODE. For more common error codes, see curl error codes.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef void (*Rcp_ResponseCallback)(void *usrCtx, Rcp_Response *response, uint32_t errCode);
 
 /**
  * @brief Response callback structure
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ResponseCallbackObject {
     /** Response callback function */
@@ -1402,7 +1402,7 @@ typedef struct Rcp_ResponseCallbackObject {
 
 /**
  * @brief Response.
- * @since 5.0.0(12)
+ * @since 12
  */
 struct Rcp_Response {
     /** Indicates the request that generated the response */
@@ -1438,7 +1438,7 @@ struct Rcp_Response {
     /**
      * @brief Response deletion function
      * @param response Indicates the response to be deleted. It is a pointer that points to {@link Rcp_Response}.
-     * @since 5.0.0(12)
+     * @since 12
      */
     void (*destroyResponse)(struct Rcp_Response *response);
 
@@ -1448,19 +1448,19 @@ struct Rcp_Response {
 
 /**
  * @brief Async handler associated with {@link Rcp_Interceptor}
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_RequestHandler Rcp_RequestHandler;
 
 /**
  * @brief Sync handler associated with {@link Rcp_SyncInterceptor}
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SyncRequestHandler Rcp_SyncRequestHandler;
 
 /**
  * @brief Async Interceptor
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Interceptor {
     /**
@@ -1470,7 +1470,7 @@ typedef struct Rcp_Interceptor {
      * @param next Pointer to the next async handler {@link Rcp_RequestHandler}
      * @param responseCallback Pointer to {@link Rcp_ResponseCallbackObject}.
      * @return uint32_t Indicates the return value of the interceptor.
-     * @since 5.0.0(12)
+     * @since 12
      */
     uint32_t (*intercept)(Rcp_Request *request, const Rcp_RequestHandler *next,
                           const Rcp_ResponseCallbackObject *responseCallback);
@@ -1478,7 +1478,7 @@ typedef struct Rcp_Interceptor {
 
 /**
  * @brief Sync Interceptor.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SyncInterceptor {
     /**
@@ -1487,14 +1487,14 @@ typedef struct Rcp_SyncInterceptor {
      * @param next Pointer to the next sync handler {@link Rcp_SyncRequestHandler}
      * @param errCode Indicates the return value of the interceptor.
      * @return Rcp_Response* Returns response
-     * @since 5.0.0(12)
+     * @since 12
      */
     Rcp_Response *(*intercept)(Rcp_Request *request, const Rcp_SyncRequestHandler *next, uint32_t *errCode);
 } Rcp_SyncInterceptor;
 
 /**
  * @brief Async Interceptor array.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_InterceptorArray {
     /** Async interceptor array Rcp_Interceptor[]*/
@@ -1505,7 +1505,7 @@ typedef struct Rcp_InterceptorArray {
 
 /**
  * @brief Sync Interceptor array.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SyncInterceptorArray {
     /** Sync interceptor array Rcp_SyncInterceptor[] */
@@ -1522,7 +1522,7 @@ typedef struct Rcp_SyncInterceptorArray {
  * @param next Pointer to the next async handler {@link Rcp_RequestHandler}
  * @param responseCallback Pointer to {@link Rcp_ResponseCallbackObject}.
  * @return uint32_t 401 - Parameter error or indicates the return value of the next RequestHandler.
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_CallNextRequestHandler(Rcp_Request *request, const Rcp_RequestHandler *next,
                                         const Rcp_ResponseCallbackObject *responseCallback);
@@ -1535,14 +1535,14 @@ uint32_t HMS_Rcp_CallNextRequestHandler(Rcp_Request *request, const Rcp_RequestH
  * @param next Pointer to the next sync handler {@link Rcp_SyncRequestHandler}
  * @param errCode [out] 401 - Parameter error or indicates the return value of the next SyncRequestHandler.
  * @return Rcp_Response* Returns response
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Response *HMS_Rcp_CallNextSyncRequestHandler(Rcp_Request *request, const Rcp_SyncRequestHandler *next,
                                                  uint32_t *errCode);
 
 /**
  * @brief Session type
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef enum Rcp_SessionType {
     /** HTTP */
@@ -1553,13 +1553,13 @@ typedef enum Rcp_SessionType {
 
 /**
  * @brief Rcp session type
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_Session Rcp_Session;
 
 /**
  * @brief Callback function for closing or canceling a session.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SessionListener {
     /** This function is called when {@link Rcp_Session} is closed. */
@@ -1570,7 +1570,7 @@ typedef struct Rcp_SessionListener {
 
 /**
  * @brief Connection configuration.
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_ConnectionConfiguration {
     /** max connections per host */
@@ -1583,7 +1583,7 @@ typedef struct Rcp_ConnectionConfiguration {
 
 /**
  * @brief Session configuration
- * @since 5.0.0(12)
+ * @since 12
  */
 typedef struct Rcp_SessionConfiguration {
     /** Session type */
@@ -1639,7 +1639,7 @@ typedef struct Rcp_SessionConfiguration {
  * @param errCode 0 - success. 401 - Parameter error. 201 - Permission denied. 1007900027 - Out of memory.
  * @return Rcp_Session* Pointer to {@link Rcp_Session}
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Session *HMS_Rcp_CreateSession(const Rcp_SessionConfiguration *configuration, uint32_t *errCode);
 
@@ -1649,7 +1649,7 @@ Rcp_Session *HMS_Rcp_CreateSession(const Rcp_SessionConfiguration *configuration
  * @param session Pointer to {@link Rcp_Session}
  * @return char* session id
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 const char *HMS_Rcp_GetSessionId(Rcp_Session *session);
 
@@ -1659,7 +1659,7 @@ const char *HMS_Rcp_GetSessionId(Rcp_Session *session);
  * @param session Pointer to {@link Rcp_Session}
  * @return Rcp_SessionConfiguration* Pointer to {@link Rcp_SessionConfiguration}
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 const Rcp_SessionConfiguration *HMS_Rcp_GetSessionConfiguration(Rcp_Session *session);
 
@@ -1711,7 +1711,7 @@ const Rcp_SessionConfiguration *HMS_Rcp_GetSessionConfiguration(Rcp_Session *ses
  * @permission ohos.permission.INTERNET
  * @permission ohos.permission.GET_NETWORK_INFO If you want to use 'cellular' of {@link PathPreference}.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 Rcp_Response *HMS_Rcp_FetchSync(Rcp_Session *session, Rcp_Request *request, uint32_t *errCode);
 
@@ -1727,7 +1727,7 @@ Rcp_Response *HMS_Rcp_FetchSync(Rcp_Session *session, Rcp_Request *request, uint
  * @permission ohos.permission.INTERNET
  * @permission ohos.permission.GET_NETWORK_INFO If you want to use 'cellular' of {@link PathPreference}.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_Fetch(Rcp_Session *session, Rcp_Request *request, const Rcp_ResponseCallbackObject *responseCallback);
 
@@ -1739,7 +1739,7 @@ uint32_t HMS_Rcp_Fetch(Rcp_Session *session, Rcp_Request *request, const Rcp_Res
  * @return uint32_t 0 - success. 201 - Permission denied. 401 - Parameter error. 1007900993 - Session is closed or
  * invalid.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_CancelRequest(Rcp_Session *session, const Rcp_Request *request);
 
@@ -1750,7 +1750,7 @@ uint32_t HMS_Rcp_CancelRequest(Rcp_Session *session, const Rcp_Request *request)
  * @return uint32_t 0 - success. 201 - Permission denied. 401 - Parameter error. 1007900993 - Session is closed or
  * invalid.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_CancelSession(Rcp_Session *session);
 /**
@@ -1759,7 +1759,7 @@ uint32_t HMS_Rcp_CancelSession(Rcp_Session *session);
  * @param session Pointer to the {@link Rcp_Session} pointer.
  * @return uint32_t 0 - success. 201 - Permission denied. 1007900993 - Session is closed or invalid.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.0(12)
+ * @since 12
  */
 uint32_t HMS_Rcp_CloseSession(Rcp_Session **session);
 
@@ -1770,7 +1770,7 @@ uint32_t HMS_Rcp_CloseSession(Rcp_Session **session);
  * @param usrObject User defined object.
  * @param buffer Binary data buffer.
  * @return size_t the length of binary data.
- * @since 5.0.1(13)
+ * @since 13
  */
 typedef size_t (*Rcp_OnBinaryReceiveCallbackFunc)(void *usrObject, Rcp_Buffer *buffer);
 
@@ -1779,13 +1779,13 @@ typedef size_t (*Rcp_OnBinaryReceiveCallbackFunc)(void *usrObject, Rcp_Buffer *b
  *
  * @param usrObject User defined object.
  * @param statusCode Status code of the response to the request.
- * @since 6.0.0(20)
+ * @since 20
  */
 typedef void (*Rcp_OnStatusCodeReceiveCallbackFunc)(void *usrObject, uint32_t statusCode);
 
 /**
  * @brief Binary data receive callback for request.
- * @since 5.0.1(13)
+ * @since 13
  */
 typedef struct Rcp_OnBinaryReceiveCallback {
     /** Callback function for receiving binary data */
@@ -1796,7 +1796,7 @@ typedef struct Rcp_OnBinaryReceiveCallback {
 
 /**
  * @brief Response Status Code receive callback for request.
- * @since 6.0.0(20)
+ * @since 20
  */
 typedef struct Rcp_OnStatusCodeReceiveCallback {
     /** Callback function for receiving status code */
@@ -1813,7 +1813,7 @@ typedef struct Rcp_OnStatusCodeReceiveCallback {
  * @param onBinaryReceiveCallback Binary data callback function to be set
  * @return uint32_t 0 - success. 401 - Parameter error.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 5.0.1(13)
+ * @since 13
  */
 uint32_t HMS_Rcp_SetRequestOnBinaryDataRecvCallback(Rcp_Request *request,
                                                     Rcp_OnBinaryReceiveCallback onBinaryReceiveCallback);
@@ -1825,7 +1825,7 @@ uint32_t HMS_Rcp_SetRequestOnBinaryDataRecvCallback(Rcp_Request *request,
  * @param onStatusCodeReceiveCallback Response status code callback function to be set.
  * @return uint32_t 0 - success. 401 - Parameter error.
  * @syscap SystemCapability.Collaboration.RemoteCommunication
- * @since 6.0.0(20)
+ * @since 20
  */
 uint32_t HMS_Rcp_SetRequestOnStatusCodeReceiveCallback(Rcp_Request *request,
                                                        Rcp_OnStatusCodeReceiveCallback onStatusCodeReceiveCallback);
