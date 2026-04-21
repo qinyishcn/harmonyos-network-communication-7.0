@@ -16,6 +16,7 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
 
 #### 目录
 
+```
 ├── rcp
 │   ├── frameworks
 │   │   ├── c
@@ -60,6 +61,7 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
     │               └── src
     │                   └── ts
     └── src
+```
 
 ### 产品配置
 以 UIS7885 为例，编辑文件：vendor/revoview/wukong100/config.json
