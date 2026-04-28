@@ -203,7 +203,8 @@ static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintext_len,
         { .tag = HKS_TAG_KEY_SIZE, .uint32Param = HKS_AES_KEY_SIZE_128 },
         { .tag = HKS_TAG_PADDING, .uint32Param = HKS_PADDING_NONE },
         { .tag = HKS_TAG_BLOCK_MODE, .uint32Param = HKS_MODE_GCM },
-        { .tag = HKS_TAG_NONCE, .blob = { .size = static_cast<uint32_t>(nonce.size()), .data = nonce.data() } }
+        { .tag = HKS_TAG_NONCE, .blob = { .size = static_cast<uint32_t>(nonce.size()), .data = nonce.data() } },
+        { .tag = HKS_TAG_AE_TAG_LEN, .uint32Param = 16 }
     };
     
     HksParamSetWrapper paramSetWrapper;
@@ -212,20 +213,18 @@ static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintext_len,
     }
     
     struct HksBlob inData = { static_cast<uint32_t>(plaintext_len), const_cast<uint8_t*>(plaintext) };
-    struct HksBlob outData = { 0, nullptr };
+
+    std::vector<uint8_t> outBuf(plaintext_len + 32);
+    struct HksBlob outData = {
+        .size = static_cast<uint32_t>(outBuf.size()),
+        .data = outBuf.data()
+    };
     
     int32_t ret = HksEncrypt(&alias, paramSetWrapper, &inData, &outData);
-    if (ret == 0 && outData.data != nullptr) {
-        if (outData.size > 16) {
-            ciphertext.assign(outData.data, outData.data + outData.size - 16);
-            tag.assign(outData.data + outData.size - 16, outData.data + outData.size);
-        } else {
-            tag.assign(outData.data, outData.data + outData.size);
-        }
-        
-        if (outData.data) {
-            free(outData.data);
-        }
+    if (ret == 0) {
+        size_t cipherLen = outData.size - 16;
+        ciphertext.assign(outBuf.begin(), outBuf.begin() + cipherLen);
+        tag.assign(outBuf.begin() + cipherLen, outBuf.begin() + outData.size);
         return true;
     }
     
@@ -252,8 +251,7 @@ static bool DecryptWithHuks(const uint8_t* ciphertext, size_t ciphertext_len,
         { .tag = HKS_TAG_KEY_SIZE, .uint32Param = HKS_AES_KEY_SIZE_128 },
         { .tag = HKS_TAG_PADDING, .uint32Param = HKS_PADDING_NONE },
         { .tag = HKS_TAG_BLOCK_MODE, .uint32Param = HKS_MODE_GCM },
-        { .tag = HKS_TAG_NONCE, .blob = { .size = static_cast<uint32_t>(nonce.size()), .data = const_cast<uint8_t*>(nonce.data()) } },
-        { .tag = HKS_TAG_AE_TAG, .blob = { .size = static_cast<uint32_t>(tag.size()), .data = const_cast<uint8_t*>(tag.data()) } }
+        { .tag = HKS_TAG_NONCE, .blob = { (uint32_t)nonce.size(), const_cast<uint8_t*>(nonce.data()) } }
     };
     
     HksParamSetWrapper paramSetWrapper;
@@ -267,14 +265,16 @@ static bool DecryptWithHuks(const uint8_t* ciphertext, size_t ciphertext_len,
     inputData.insert(inputData.end(), tag.begin(), tag.end());
     
     struct HksBlob inData = { static_cast<uint32_t>(inputData.size()), inputData.data() };
-    struct HksBlob outData = { 0, nullptr };
+    
+    std::vector<uint8_t> outBuf(ciphertext_len);
+    struct HksBlob outData = {
+        static_cast<uint32_t>(outBuf.size()),
+        outBuf.data()
+    };
     
     int32_t ret = HksDecrypt(&alias, paramSetWrapper, &inData, &outData);
-    if (ret == 0 && outData.data != nullptr) {
+    if (ret == 0) {
         plaintext.assign(outData.data, outData.data + outData.size);
-        if (outData.data) {
-            free(outData.data);
-        }
         return true;
     }
     
