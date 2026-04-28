@@ -137,7 +137,6 @@ collaboration_rcp_native_include_dirs = [
   "frameworks/native/synchronization/include",
   "interfaces/innerkits/include",
   "utils/include",
-  "//base/security/huks/interfaces/inner_api/huks_standard/main/include",
 ]
 
 ohos_shared_library("rcp_dfx") {
