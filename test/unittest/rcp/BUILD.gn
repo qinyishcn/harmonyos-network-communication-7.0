@@ -1,0 +1,147 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//foundation/communication/remote_communication/remote_communication.gni")
+
+RCP_DIR = "$SUBSYSTEM_DIR/rcp"
+RCP_NATIVE_INCLUDE_DIRS = [
+  "$RCP_DIR/frameworks/native/rcp/include",
+  "$RCP_DIR/frameworks/native/synchronization/include",
+  "$RCP_DIR/interfaces/innerkits/include",
+  "$RCP_DIR/utils/include",
+  "//base/security/huks/interfaces/inner_api/huks_standard/main/include",
+  "//foundation/communication/netmanager_base/interfaces/innerkits/netconnclient/include",
+  "//foundation/communication/netmanager_base/interfaces/innerkits/include",
+  "//third_party/json/include",
+]
+
+RCP_NATIVE_UNITTEST_DEPS = [
+  "$RCP_DIR:collaboration_rcp_native",
+]
+
+RCP_NATIVE_UNITTEST_EXTERNAL_DEPS = [
+  "bounds_checking_function:libsec_shared",
+  "c_utils:utils",
+  "curl:curl_shared_http3",
+  "hilog:libhilog",
+  "hitrace:hitrace_meter",
+  "init:libbegetutil",
+  "json:nlohmann_json_static",
+  "netmanager_base:net_conn_manager_if",
+  "netmanager_base:net_security_config_if",
+  "netmanager_base:netsys_client",
+]
+
+RCP_NATIVE_UNITTEST_DEFINES = [
+  "USE_ARES",
+  "USE_NETMANAGER_PROXY",
+]
+
+if (is_ohos && is_standard_system && !is_arkui_x && product_name != "ohos-sdk") {
+  RCP_NATIVE_UNITTEST_DEFINES += [ "ENABLE_FFRT_IF_NOT_SDK" ]
+  RCP_NATIVE_UNITTEST_EXTERNAL_DEPS += [ "ffrt:libffrt" ]
+}
+
+ohos_unittest("RcpUtilsTest") {
+  module_out_path = "remote_communication/rcp"
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  branch_protector_ret = "pac_ret"
+
+  sources = [ "rcp_error_utils_test.cpp" ]
+
+  include_dirs = RCP_NATIVE_INCLUDE_DIRS
+
+  deps = RCP_NATIVE_UNITTEST_DEPS
+
+  external_deps = RCP_NATIVE_UNITTEST_EXTERNAL_DEPS
+
+  defines = RCP_NATIVE_UNITTEST_DEFINES
+
+  resource_config_file =
+      "//foundation/communication/remote_communication/test/resource/remote_communication/ohos_test.xml"
+
+  part_name = "remote_communication"
+  subsystem_name = "communication"
+}
+
+ohos_unittest("RcpRequestTest") {
+  module_out_path = "remote_communication/rcp"
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  branch_protector_ret = "pac_ret"
+
+  sources = [ "rcp_request_test.cpp" ]
+
+  include_dirs = RCP_NATIVE_INCLUDE_DIRS
+
+  deps = RCP_NATIVE_UNITTEST_DEPS
+
+  external_deps = RCP_NATIVE_UNITTEST_EXTERNAL_DEPS
+
+  defines = RCP_NATIVE_UNITTEST_DEFINES
+
+  resource_config_file =
+      "//foundation/communication/remote_communication/test/resource/remote_communication/ohos_test.xml"
+
+  part_name = "remote_communication"
+  subsystem_name = "communication"
+}
+
+ohos_unittest("RcpSessionFactoryTest") {
+  module_out_path = "remote_communication/rcp"
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  branch_protector_ret = "pac_ret"
+
+  sources = [ "rcp_session_factory_test.cpp" ]
+
+  include_dirs = RCP_NATIVE_INCLUDE_DIRS
+
+  deps = RCP_NATIVE_UNITTEST_DEPS
+
+  external_deps = RCP_NATIVE_UNITTEST_EXTERNAL_DEPS
+
+  defines = RCP_NATIVE_UNITTEST_DEFINES
+
+  resource_config_file =
+      "//foundation/communication/remote_communication/test/resource/remote_communication/ohos_test.xml"
+
+  part_name = "remote_communication"
+  subsystem_name = "communication"
+}
+
+group("unittest") {
+  testonly = true
+  deps = [
+    ":RcpUtilsTest",
+    ":RcpRequestTest",
+    ":RcpSessionFactoryTest",
+  ]
+}
