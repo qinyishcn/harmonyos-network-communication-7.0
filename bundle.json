@@ -95,6 +95,9 @@
                   "header_base": "//foundation/communication/remote_communication/rcp/interfaces/innerkits/include"
               }
           }
+      ],
+      "test": [
+        "//foundation/communication/remote_communication/test:unittest"
       ]
     }
   }
