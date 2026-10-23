@@ -14,6 +14,7 @@
  */
 
 #include <unistd.h>
+#include <limits>
 
 #include "curl/curl.h"
 #ifdef USE_NETMANAGER_PROXY
@@ -31,6 +32,13 @@
 #include "netsys_client.h"
 #endif
 
+#ifdef USE_OPENHITLS
+#include "hitls_cert.h"
+#endif
+#ifdef RCP_USING_BORINGSSL
+#include <zlib.h>
+#include <brotli/decode.h>
+#endif
 #include "rcp_dfx.h"
 #include "rcp/default_network_listener.h"
 #include "rcp/curl/curl_dns_rule.h"
@@ -59,6 +67,8 @@ namespace OHOS::NetStackExt::Rcp {
 static constexpr const uint32_t UID_TRANSFORM_DIVISOR = 200000;
 static constexpr const char *BASE_PATH = "/data/certificates/user_cacerts/";
 static constexpr const char *USER_CERT_ROOT_PATH = "/data/certificates/user_cacerts/0/";
+static constexpr const int DECOMPRESS_SUCCESS = 1;
+static constexpr const int DECOMPRESS_FAILED = 0;
 
 #ifdef CURL_USE_ARES
 std::string GetAddressBySocketAddr(const struct sockaddr *addr, ares_socklen_t addrLen)
@@ -177,6 +187,12 @@ ares_socket_functions CurlRequestParser::aresSocketFunctions_ = {
 
 #endif
 
+enum class HiTlsConfigType {
+    Proxy,
+    Server
+};
+static constexpr const HiTlsConfigType certificateHitlsProxy = HiTlsConfigType::Proxy;
+static constexpr const HiTlsConfigType certificateHitlsServer = HiTlsConfigType::Server;
 struct SingleCertificateAuthority {
     CURLoption targetHost = CURLOPT_SSL_VERIFYHOST;
     CURLoption targetCA = CURLOPT_CAINFO_BLOB;
@@ -544,12 +560,35 @@ curl_socket_t CurlRequestParser::OpenSocket(void *user, curlsocktype purpose, cu
     return request->configuration_.transferConfiguration.openSocket(family, type, protocol, storage, socketPurpose);
 }
 
+curl_socket_t CurlRequestParser::OpenMPTCPSocket(void *user, curlsocktype purpose, struct curl_sockaddr *addr)
+{
+    if (!addr || addr->protocol == IPPROTO_UDP) {
+        return CURL_SOCKET_BAD;
+    }
+    curl_socket_t sockfd = socket(addr->family, addr->socktype, IPPROTO_MPTCP);
+    if (sockfd < 0) {
+        sockfd = socket(addr->family, addr->socktype, IPPROTO_TCP);
+        if (sockfd < 0) {
+            RCP_LOGE("Failed to open socket: %{public}d, errno: %{public}d", sockfd, errno);
+            return -1;
+        }
+    } else {
+        RCP_LOGD("OpenMPTCPSocket is successfully.");
+    }
+    return sockfd;
+}
 uint32_t CurlRequestParser::SetTransferConfiguration(CURL *curl, const std::shared_ptr<Response> &response)
 {
 #ifndef NODE_RCP
-    if (!NetSysIsIpv6Enable(0)) {
+    bool ipv6Enable = NetSysIsIpv6Enable(0);
+    bool ipv4Enable = NetSysIsIpv4Enable(0);
+    if (!ipv6Enable) {
         response->rcpExtendResponseInfo_->supportIPv6 = false;
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+    } else if (!ipv4Enable) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V6);
+    } else {
+        RCP_LOGD("Both IPv4 and IPv6 are supported.");
     }
 #endif
     auto request = response->request_;
@@ -576,12 +615,31 @@ uint32_t CurlRequestParser::SetTransferConfiguration(CURL *curl, const std::shar
     const auto &timeout = request->configuration_.transferConfiguration.timeout;
     CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_TIMEOUT_MS, timeout.transferMs);
     CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_CONNECTTIMEOUT_MS, timeout.connectMs);
+    if (request->IsConnectOnly()) {
+#ifdef USE_ARES
+        CURLcode connectOnlyRet = curl_easy_setopt(curl, CURLOPT_CONNECT_ONLY_FOR_HTTP_REUSE, 1L);
+        if (connectOnlyRet != CURLE_OK) {
+            RCP_LOGE("CURLOPT_CONNECT_ONLY_FOR_HTTP_REUSE failed: %{public}d, fallback CONNECT_ONLY",
+                     connectOnlyRet);
+            CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_CONNECT_ONLY, 1L);
+        }
+#else
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_CONNECT_ONLY, 1L);
+#endif
+    }
     if (!request->configuration_.transferConfiguration.specifiedInterface.empty()) {
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(
             curl, CURLOPT_INTERFACE, request->configuration_.transferConfiguration.specifiedInterface.c_str());
     }
+    if (!request->configuration_.transferConfiguration.dnsSpecifiedInterface.empty()) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(
+            curl, CURLOPT_DNS_INTERFACE, request->configuration_.transferConfiguration.dnsSpecifiedInterface.c_str());
+    }
     if (request->configuration_.transferConfiguration.openSocket) {
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETFUNCTION, OpenSocket);
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETDATA, response.get());
+    } else if (request->configuration_.transferConfiguration.pathPreference == PathPreference::MPTCP) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETFUNCTION, OpenMPTCPSocket);
         CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_OPENSOCKETDATA, response.get());
     }
 
@@ -596,6 +654,30 @@ uint32_t CurlRequestParser::SetTransferConfiguration(CURL *curl, const std::shar
 
 uint32_t CurlRequestParser::SetHTTP3Support(CURL *curl, const std::shared_ptr<Request> &request)
 {
+#if !defined NODE_RCP && !defined EMULATOR
+    const auto &config = request->configuration_.transferConfiguration;
+    const auto selectedVersion = config.httpVersionToSelect;
+    switch(selectedVersion) {
+        case HttpVersionToSelect::HTTP1_0:
+            RCP_LOGI("User request HTTP1_0");
+            curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_0);
+            break;
+        case HttpVersionToSelect::HTTP1_1:
+            RCP_LOGI("User request HTTP1_1");
+            curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+            break;
+        case HttpVersionToSelect::HTTP2:
+            RCP_LOGI("User request HTTP2");
+            curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2);
+            break;
+        case HttpVersionToSelect::HTTP3:
+            RCP_LOGI("User request HTTP3");
+            curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_3);
+            break;
+        default:
+            break;
+    }
+#endif
     return static_cast<uint32_t>(CURLE_OK);
 }
 
@@ -708,6 +790,50 @@ uint32_t CurlRequestParser::SetCertPinnerOptions(CURL *curl, const std::shared_p
     return static_cast<uint32_t>(CURLE_OK);
 }
 
+uint32_t CurlRequestParser::SetTLCPSecurity(CURL *curl, const SecurityConfiguration &securityConfiguration)
+{
+#ifdef USE_OPENHITLS
+    CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLCPv1_1);
+    CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSLCERTTYPE,
+        securityConfiguration.certificateEnc.GetCertTypeString().c_str());
+    if (!securityConfiguration.certificateEnc.filePath.empty()) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSLENCCERT,
+            securityConfiguration.certificateEnc.filePath.c_str());
+    }
+    if (!securityConfiguration.certificateEnc.key.Empty()) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSLENCKEY,
+            securityConfiguration.certificateEnc.key.data.c_str());
+    }
+    if (!securityConfiguration.certificateEnc.keyPassword.Empty()) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_KEYPASSWD,
+            securityConfiguration.certificateEnc.keyPassword.data.c_str());
+    }
+#endif
+    return static_cast<uint32_t>(CURLE_OK);
+}
+uint32_t CurlRequestParser::SetSecurityLayerType(CURL *curl, const std::shared_ptr<Response> &response)
+{
+    if (response == nullptr) {
+        RCP_LOGE("response is nullptr");
+        return static_cast<uint32_t>(Error::NullPtr);
+    }
+    auto request = response->request_;
+    if (request == nullptr) {
+        RCP_LOGE("request is nullptr");
+        return static_cast<uint32_t>(Error::NullPtr);
+    }
+#ifndef USE_OPENHITLS
+    return request->configuration_.securityConfiguration.securityLayerType ==
+        SecurityLayerType::TLCP ? Error::EmulatorNotSupport : static_cast<uint32_t>(CURLE_OK);
+#else
+    const auto &securityConfiguration = request->configuration_.securityConfiguration;
+    if (securityConfiguration.securityLayerType != SecurityLayerType::TLCP) {
+        return static_cast<uint32_t>(CURLE_OK);
+    }
+    response->rcpExtendResponseInfo_->securityLayerType = "tlcp";
+    return SetTLCPSecurity(curl, securityConfiguration);
+#endif
+}
 uint32_t CurlRequestParser::SetSecurityConfiguration(CURL *curl, const std::shared_ptr<Response> &response)
 {
     SET_OPTIONS_WRAPPER(curl, response, SetAuthOptions);
@@ -715,11 +841,80 @@ uint32_t CurlRequestParser::SetSecurityConfiguration(CURL *curl, const std::shar
     SET_OPTIONS_WRAPPER(curl, response, SetCertOptions);
     SET_OPTIONS_WRAPPER(curl, response, SetPriorityTlsOptions);
     SET_OPTIONS_WRAPPER(curl, response, SetCertPinnerOptions);
+    SET_OPTIONS_WRAPPER(curl, response, SetSecurityLayerType);
     return static_cast<uint32_t>(CURLE_OK);
 }
 
+#ifdef USE_OPENHITLS
+bool IsTLCPRemoteValidationSystem(const SecurityConfiguration &securityConfiguration)
+{
+    return !securityConfiguration.skipCertificatesValidation &&
+           securityConfiguration.certificateAuthority.content.empty() &&
+           securityConfiguration.certificateAuthority.filePath.empty() &&
+           securityConfiguration.certificateAuthority.folderPath.empty() &&
+           !securityConfiguration.validationCallback;
+}
+bool HasTLCPCustomCA(const SecurityConfiguration &securityConfiguration)
+{
+    return !securityConfiguration.certificateAuthority.content.empty() ||
+           !securityConfiguration.certificateAuthority.folderPath.empty();
+}
+bool HasTLCPInvalidCertificate(const SecurityConfiguration &securityConfiguration)
+{
+    bool hasSignCertContent = !securityConfiguration.certificate.content.empty() ||
+                              securityConfiguration.certificate.type != CertType::PEM;
+    bool hasEncCertContent = !securityConfiguration.certificateEnc.content.empty() ||
+                             securityConfiguration.certificateEnc.type != CertType::PEM;
+    return hasSignCertContent || hasEncCertContent || securityConfiguration.certificatePinning.size() > 0;
+}
+bool HasTLCPInvalidTLSOptions(const SecurityConfiguration &securityConfiguration)
+{
+    return securityConfiguration.tlsRangeOptions.has_value() ||
+           securityConfiguration.tlsOption.tlsVersion != TlsVersion::DEFAULT;
+}
+#endif
+uint32_t CurlRequestParser::CheckTLCPIsValid(CURL *curl, const std::shared_ptr<Response> &response)
+{
+#ifdef USE_OPENHITLS
+    auto request = response->request_;
+    if (!request) {
+        return static_cast<uint32_t>(CURLE_OK);
+    }
+    if (request->configuration_.proxyConfiguration.proxyType == ProxyType::CUSTOM) {
+        const auto &webProxy = request->configuration_.proxyConfiguration.customProxy;
+        if (webProxy.securityConfiguration.securityLayerType == SecurityLayerType::TLCP) {
+            RCP_LOGE("Custom Proxy could not be TLCP");
+            return static_cast<uint32_t>(Error::InvalidParameter);
+        }
+    }
+    const auto &securityConfiguration = request->configuration_.securityConfiguration;
+    if (securityConfiguration.securityLayerType != SecurityLayerType::TLCP) {
+        return static_cast<uint32_t>(CURLE_OK);
+    }
+    if (IsTLCPRemoteValidationSystem(securityConfiguration)) {
+        RCP_LOGE("TLCP does not support system remote validation");
+        return static_cast<uint32_t>(Error::InvalidParameter);
+    }
+    if (HasTLCPCustomCA(securityConfiguration)) {
+        RCP_LOGE("TLCP does not support custom CA content or folder");
+        return static_cast<uint32_t>(Error::InvalidParameter);
+    }
+    if (HasTLCPInvalidCertificate(securityConfiguration)) {
+        RCP_LOGE("TLCP only supports PEM certificate content without data");
+        return static_cast<uint32_t>(Error::InvalidParameter);
+    }
+    if (HasTLCPInvalidTLSOptions(securityConfiguration)) {
+        RCP_LOGE("TLCP does not support custom TLS options");
+        return static_cast<uint32_t>(Error::InvalidParameter);
+    }
+#else
+    (void)curl;
+#endif
+    return static_cast<uint32_t>(CURLE_OK);
+}
 uint32_t CurlRequestParser::SetConfigurationOptions(CURL *curl, const std::shared_ptr<Response> &response)
 {
+    SET_OPTIONS_WRAPPER(curl, response, CheckTLCPIsValid);
     SET_OPTIONS_WRAPPER(curl, response, SetTransferConfiguration);
     SET_OPTIONS_WRAPPER(curl, response, SetTracingConfiguration);
     SET_OPTIONS_WRAPPER(curl, response, SetProxyConfiguration);
@@ -1282,6 +1477,9 @@ uint32_t CurlRequestParser::SetSystemCaOptions(CURL *curl, const std::shared_ptr
 uint32_t CurlRequestParser::SetCertOptions(CURL *curl, const std::shared_ptr<Response> &response)
 {
     auto request = response->request_;
+    if (request->configuration_.securityConfiguration.alwaysGetIssuerName) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_GET_ISSUER_NAME, 1L);
+    }
     if (request->configuration_.securityConfiguration.certificate.content.empty() &&
         request->configuration_.securityConfiguration.certificate.filePath.empty()) {
         return static_cast<uint32_t>(CURLE_OK);
@@ -1371,8 +1569,7 @@ std::any CurlRequestParser::Parse(const std::shared_ptr<Response> &response)
         RCP_LOGE("request in response is null, return Error::NullPtr");
         return static_cast<uint32_t>(Error::NullPtr);
     }
-
-    auto curl = curl_easy_init();
+    CURL *curl = request->netId_ != -1 ? curl_easy_init_with_netid(request->netId_) : curl_easy_init();
     if (curl == nullptr) {
         RCP_LOGE("curl init failed, return Error::NullPtr");
         return static_cast<uint32_t>(Error::NullPtr);
@@ -1384,6 +1581,12 @@ std::any CurlRequestParser::Parse(const std::shared_ptr<Response> &response)
     // Set Headers after Content to override the headers which is set by libcurl
     SET_OPTIONS_WRAPPER(curl, response, SetHeaderOptions);
     SET_OPTIONS_WRAPPER(curl, response, SetConfigurationOptions);
+#ifdef USE_OPENHITLS
+    if (request->configuration_.securityConfiguration.securityLayerType == SecurityLayerType::TLCP) {
+            SET_OPTIONS_WRAPPER(curl, response, SetHitlsContext);
+            return curl;
+        }
+#endif
     SET_OPTIONS_WRAPPER(curl, response, SetSSLContext);
     return curl;
 }
@@ -1399,11 +1602,25 @@ void CurlRequestParser::SetIpVersion(const std::shared_ptr<Response> &response, 
         if (curl == nullptr) {
             return;
         }
-        if (!NetSysIsIpv6Enable(static_cast<uint16_t>(netId))) {
+        bool ipv6Enable = NetSysIsIpv6Enable(static_cast<uint16_t>(netId));
+        bool ipv4Enable = NetSysIsIpv4Enable(static_cast<uint16_t>(netId));
+        if (!ipv6Enable) {
             curl_easy_setopt(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+        } else if (!ipv4Enable) {
+            curl_easy_setopt(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V6);
         } else {
             curl_easy_setopt(curl, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_WHATEVER);
         }
+    }
+}
+void CurlRequestParser::HandleCellularTimeout(const std::shared_ptr<Response> &response)
+{
+    if (response && response->rcpExtendResponseInfo_->throwCellularError) {
+        response->errCode_ =
+            OHOS::NetManagerStandard::NetConnClient::IsAPIVersionSupported(CommonUtils::SdkVersion::EIGHTEEN)
+                ? Error::CellularCannotEstablishLink
+                : CurlErrorConvertor::ConvertErrorCode(CURLE_OPERATION_TIMEDOUT);
+        RCP_LOGE("Cellular timeout, throw error: %{public}d", response->errCode_);
     }
 }
 
@@ -1413,11 +1630,7 @@ CellularNetconnCallback::CallbackWithCellular CurlRequestParser::MakeCallback(
     return std::make_shared<std::function<void(const sptr<NetManagerStandard::NetHandle> &, const int32_t)>>(
         [response, requestCallback](const sptr<NetManagerStandard::NetHandle> &handle, const int32_t errCode) -> void {
             if (errCode == CURLE_OPERATION_TIMEDOUT) {
-                response->errCode_ =
-                    OHOS::NetManagerStandard::NetConnClient::IsAPIVersionSupported(CommonUtils::SdkVersion::EIGHTEEN)
-                        ? Error::CellularCannotEstablishLink
-                        : CurlErrorConvertor::ConvertErrorCode(CURLE_OPERATION_TIMEDOUT);
-                RCP_LOGE("response timeout %{public}d", response->errCode_);
+                HandleCellularTimeout(response);
                 (*requestCallback)();
                 return;
             }
@@ -1461,25 +1674,44 @@ CellularNetconnCallback::CallbackWithCellular CurlRequestParser::MakeCallback(
             response->request_->configuration_.transferConfiguration.specifiedInterface = oldInterface;
         });
 }
-#endif
 
-int32_t CurlRequestParser::SendNonblockingRequest(const std::shared_ptr<Response> &response,
-                                                  const RequestParser::RequestCallback &requestCallback)
+CellularNetconnCallback::CallbackWithCellular CurlRequestParser::MakeBetterCellularCallback(
+    const std::shared_ptr<Response> &response, const RequestParser::RequestCallback &requestCallback)
 {
-    (void)response;
-#ifndef NODE_RCP
-    if (response->request_->GetConfiguration().transferConfiguration.pathPreference != PathPreference::CELLULAR) {
-        RCP_LOGD("Not Cellular network.");
-#endif
+    return std::make_shared<std::function<void(const sptr<NetManagerStandard::NetHandle> &, const int32_t)>>(
+        [response, requestCallback](const sptr<NetManagerStandard::NetHandle> &handle, const int32_t errCode) -> void {
+            if (errCode != 0 || !handle) {
         (*requestCallback)();
-        return 0;
-#ifndef NODE_RCP
+                return;
+            }
+            auto netId = handle->GetNetId();
+            if (GetDefaultNetId() != netId) {
+                response->shouldUseDefaultProxy_ = false;
     }
-    bool isPreferCellularUrl = false;
+            NetManagerStandard::NetLinkInfo linkInfo;
+            DfxUtils::CallNetManagerFunctionSync(
+                [&handle, &linkInfo]() -> int32_t {
+                    return NetManagerStandard::NetConnClient::GetInstance().GetConnectionProperties(*handle, linkInfo);
+                },
+                "RCP_OneStepLogInGetNetLinkInfo", DfxUtils::NetManagerFunctions::CELLULAR_GET_NET_LINK_INFO);
+            const auto &oldInterface = response->request_->configuration_.transferConfiguration.specifiedInterface;
+            response->request_->configuration_.transferConfiguration.specifiedInterface = linkInfo.ifaceName_;
+            response->request_->configuration_.transferConfiguration.dnsSpecifiedInterface = linkInfo.ifaceName_;
+            response->request_->netId_ = netId;
+            (*requestCallback)();
+            SetIpVersion(response, netId);
+            response->request_->configuration_.transferConfiguration.specifiedInterface = oldInterface;
+            response->request_->configuration_.transferConfiguration.dnsSpecifiedInterface = oldInterface;
+        });
+}
+int32_t CurlRequestParser::RequestWithCellular(const std::shared_ptr<Response> &response,
+    const RequestParser::RequestCallback &requestCallback)
+{
+    NetManagerStandard::PreferCellularType preferCellularUrlType = NetManagerStandard::PreferCellularType::NOT_PREFER;
     switch (DfxUtils::CallNetManagerFunctionSync(
-        [&response, &isPreferCellularUrl]() -> int32_t {
+        [&response, &preferCellularUrlType]() -> int32_t {
             return NetManagerStandard::NetConnClient::GetInstance().IsPreferCellularUrl(response->request_->url_,
-                                                                                        isPreferCellularUrl);
+                                                                                        preferCellularUrlType);
         },
         "RCP_IsPreferCellularUrl", DfxUtils::NetManagerFunctions::IS_PREFER_CELLULAR_URL)) {
         case NetManagerStandard::NETMANAGER_SUCCESS:
@@ -1490,19 +1722,45 @@ int32_t CurlRequestParser::SendNonblockingRequest(const std::shared_ptr<Response
             return 0;
         }
         default: {
-            RCP_LOGE("IsPreferCellularUrl error.");
+            RCP_LOGE("preferCellularUrlType error.");
             Response::Callback(response, Error::Internal);
             return 0;
         }
     }
-    if (!isPreferCellularUrl) {
+    response->rcpExtendResponseInfo_->preferCellularTypeExtend = static_cast<int>(preferCellularUrlType);
+    bool userDefinedThrow = response->request_->configuration_.transferConfiguration.throwErrorWhenEnableCellularFailed;
+    RCP_LOGI("URL preferCellularTypeExtend: type=%{public}d, userDefinedThrow=%{public}d",
+        response->rcpExtendResponseInfo_->preferCellularTypeExtend, userDefinedThrow);
+    if (preferCellularUrlType == NetManagerStandard::PreferCellularType::NOT_PREFER && !userDefinedThrow) {
         (*requestCallback)();
         return 0;
     }
+    response->rcpExtendResponseInfo_->throwCellularError =
+        (preferCellularUrlType == NetManagerStandard::PreferCellularType::LEGACY) || userDefinedThrow;
     auto callbackWithCellular = MakeCallback(response, requestCallback);
     response->HandleResponseWithCellular(callbackWithCellular);
     return 0;
+}
 #endif
+int32_t CurlRequestParser::SendNonblockingRequest(const std::shared_ptr<Response> &response,
+    const RequestParser::RequestCallback &requestCallback)
+{
+    auto &transferConfiguration = response->request_->configuration_.transferConfiguration;
+    if (transferConfiguration.sessionPathPreference != PathPreference::AUTO) {
+        transferConfiguration.pathPreference = transferConfiguration.sessionPathPreference;
+    }
+    if (transferConfiguration.pathPreference == PathPreference::CELLULAR_IF_COULD) {
+        auto callbackWithBatterCellular = MakeBetterCellularCallback(response, requestCallback);
+        if (response->HandleResponseWithBatterCellular(callbackWithBatterCellular) != Error::NoErr) {
+            (*requestCallback)();
+        }
+        return 0;
+    } else if (transferConfiguration.pathPreference  == PathPreference::CELLULAR) {
+        return RequestWithCellular(response, requestCallback);
+    }
+    RCP_LOGD("Not Cellular network.");
+    (*requestCallback)();
+    return 0;
 }
 
 #ifndef NODE_RCP
@@ -1566,6 +1824,7 @@ CURLcode CurlRequestParser::SSLCaDirProcess(CURL *curl, void *ctx, void *user)
     if (!sslCtx) {
         return CURLE_OK;
     }
+    RegisterCertificateDecompression(sslCtx, request.get(), resp);
     for (const auto &path : request->configuration_.securityConfiguration.externCaPath) {
         if (access(path.c_str(), F_OK) == 0) {
             SSL_CTX_load_verify_locations(sslCtx, nullptr, path.c_str());
@@ -1598,6 +1857,41 @@ CURLcode CurlRequestParser::SSLCaDirProcess(CURL *curl, void *ctx, void *user)
     return CURLE_OK;
 }
 
+CURLcode CurlRequestParser::HiTlsCaDirProcess(CURL *curl, void *ctx, void *user)
+{
+    (void)curl;
+    auto resp = reinterpret_cast<Response *>(user);
+    if (!resp) {
+        return CURLE_OK;
+    }
+    auto request = resp->request_;
+    if (!request) {
+        return CURLE_OK;
+    }
+    resp->rcpExtendResponseInfo_->httpPhase |= HttpPhase::TLS_STARTED;
+    const std::string stageTls = CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::TLS, request->GetUrl());
+    request->GetTrace().Tracepoint(stageTls);
+#ifdef USE_OPENHITLS
+    auto hitlsCtx = reinterpret_cast<HITLS_Config *>(ctx);
+    if (!hitlsCtx) {
+        return CURLE_OK;
+    }
+    resp->rcpExtendResponseInfo_->trustGlobalUsr =
+        NetManagerStandard::NetworkSecurityConfig::GetInstance().TrustUser0Ca() &&
+        access(USER_CERT_ROOT_PATH, F_OK) == 0;
+    if (NetManagerStandard::NetworkSecurityConfig::GetInstance().TrustUserCa()) {
+        std::string userCertPath = BASE_PATH + std::to_string(getuid() / UID_TRANSFORM_DIVISOR);
+        if (access(userCertPath.c_str(), F_OK) == 0) {
+            resp->rcpExtendResponseInfo_->trustCurrentUsr = true;
+        } else {
+            resp->rcpExtendResponseInfo_->trustCurrentUsr = false;
+        }
+    } else {
+        resp->rcpExtendResponseInfo_->trustCurrentUsr = false;
+    }
+#endif
+    return CURLE_OK;
+}
 bool CurlRequestParser::IsBuiltWithOpenSSL()
 {
     const auto data = curl_version_info(CURLVERSION_NOW);
@@ -1627,6 +1921,7 @@ CURLcode CurlRequestParser::SSLCallbackProcess(CURL *curl, void *ctx, void *user
     if (!request) {
         return CURLE_OK;
     }
+    RegisterCertificateDecompression(sslCtx, request.get(), resp);
     resp->rcpExtendResponseInfo_->httpPhase |= HttpPhase::TLS_STARTED;
     const std::string stage = CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::TLS, request->GetUrl());
     request->GetTrace().Tracepoint(stage);
@@ -1640,6 +1935,41 @@ CURLcode CurlRequestParser::SSLCallbackProcess(CURL *curl, void *ctx, void *user
     } else if (request->configuration_.securityConfiguration.validationCallback && SERVER_FAKE_CA.IsItYours(store)) {
         SSL_CTX_set_cert_verify_callback(sslCtx, ServerValidationCallback, resp);
     }
+    return CURLE_OK;
+}
+CURLcode CurlRequestParser::TLCPCallbackProcess(CURL *curl, void *ctx, void *user)
+{
+#ifdef USE_OPENHITLS
+    auto hitlsCtx = reinterpret_cast<HITLS_Config *>(ctx);
+    if (!hitlsCtx) {
+        return CURLE_OK;
+    }
+    auto resp = reinterpret_cast<Response *>(user);
+    if (!resp) {
+        return CURLE_OK;
+    }
+    auto request = resp->request_;
+    if (!request) {
+        return CURLE_OK;
+    }
+    resp->rcpExtendResponseInfo_->httpPhase |= HttpPhase::TLS_STARTED;
+    const std::string stage = CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::TLS, request->GetUrl());
+    request->GetTrace().Tracepoint(stage);
+    if (resp->lowLevelHttpLibPointer_.type() == typeid(CURL *) &&
+        std::any_cast<CURL *>(resp->lowLevelHttpLibPointer_) != curl) {
+        return CURLE_OK;
+    }
+    auto type = (HiTlsConfigType*) HITLS_CFG_GetConfigUserData(hitlsCtx);
+    if (!type) {
+        return CURLE_OK;
+    }
+    if (request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback &&
+        *type == HiTlsConfigType::Proxy) {
+        HITLS_CFG_SetCertVerifyCb(hitlsCtx, ProxyValidationHITLSCallback, resp);
+    } else if (request->configuration_.securityConfiguration.validationCallback && *type == HiTlsConfigType::Server) {
+        HITLS_CFG_SetCertVerifyCb(hitlsCtx, ServerValidationHitlsCallback, resp);
+    }
+#endif
     return CURLE_OK;
 }
 
@@ -1707,6 +2037,85 @@ int CurlRequestParser::ServerValidationCallback(X509_STORE_CTX *ctx, void *arg)
     });
 }
 
+#ifdef USE_OPENHITLS
+uint32_t CurlRequestParser::SetHitlsContext(CURL *curl, const std::shared_ptr<Response> &response)
+{
+    auto request = response->request_;
+    bool hasCallback = false;
+    if (request->configuration_.securityConfiguration.validationCallback) {
+        hasCallback = true;
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_USERDATA, &certificateHitlsServer);
+    }
+    if (request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback) {
+        hasCallback = true;
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_PROXY_USERDATA, &certificateHitlsProxy);
+    }
+    CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_DATA, response.get());
+    if (!hasCallback) {
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_HITLS_CTX_FUNCTION, HiTlsCaDirProcess);
+        return static_cast<uint32_t>(CURLE_OK);
+    }
+    response->rcpExtendResponseInfo_->selfDefinedRemoteVerify = true;
+    response->rcpExtendResponseInfo_->trustGlobalUsr = false;
+    response->rcpExtendResponseInfo_->trustCurrentUsr = false;
+    CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_HITLS_CTX_FUNCTION, TLCPCallbackProcess);
+    return static_cast<uint32_t>(CURLE_OK);
+}
+int32_t CurlRequestParser::ServerValidationHitlsCallback(HITLS_CERT_StoreCtx *ctx, void *arg)
+{
+    auto resp = reinterpret_cast<Response *>(arg);
+    if (!resp) {
+        return 1;
+    }
+    auto request = resp->request_;
+    if (!request) {
+        return 1;
+    }
+    if (!request->configuration_.securityConfiguration.validationCallback) {
+        return 1;
+    }
+    char *url = nullptr;
+    char *ip = nullptr;
+    if (resp->lowLevelHttpLibPointer_.type() == typeid(CURL *)) {
+        auto curl = std::any_cast<CURL *>(resp->lowLevelHttpLibPointer_);
+        if (curl) {
+            curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &url);
+            curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &ip);
+        }
+    }
+    return request->configuration_.securityConfiguration.validationCallback({
+        .pemCerts = GetRemotePartyHITLSCertificates(ctx),
+        .host = url ? url : "",
+        .ip = ip ? ip : "",
+    });
+}
+int32_t CurlRequestParser::ProxyValidationHITLSCallback(HITLS_CERT_StoreCtx *ctx, void *arg)
+{
+    auto resp = reinterpret_cast<Response *>(arg);
+    if (!resp) {
+        return 1;
+    }
+    auto request = resp->request_;
+    if (!request) {
+        return 1;
+    }
+    if (!request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback) {
+        return 1;
+    }
+    char *ip = nullptr;
+    if (resp->lowLevelHttpLibPointer_.type() == typeid(CURL *)) {
+        auto curl = std::any_cast<CURL *>(resp->lowLevelHttpLibPointer_);
+        if (curl) {
+            curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &ip);
+        }
+    }
+    return request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback({
+        .pemCerts = GetRemotePartyHITLSCertificates(ctx),
+        .host = request->configuration_.proxyConfiguration.customProxy.url,
+        .ip = ip ? ip : "",
+    });
+}
+#endif
 bool CurlRequestParser::IsValidCurl(const std::any &data)
 {
     return data.type() == typeid(CURL *);
@@ -1721,4 +2130,92 @@ CURL *CurlRequestParser::GetValidCurl(const std::any &data)
 {
     return std::any_cast<CURL *>(data);
 }
+void CurlRequestParser::RegisterCertificateDecompression(SSL_CTX *sslCtx, const Request *request,
+                                                         Response *resp)
+{
+#ifdef RCP_USING_BORINGSSL
+    const auto &certDecompress = request->configuration_.securityConfiguration.certificateDecompress;
+    if (certDecompress.empty()) {
+        return;
+    }
+    std::string certDecompressStr;
+    for (const auto &alg : certDecompress) {
+        if (alg == CertificateDecompress::ZLIB) {
+            certDecompressStr += "zlib,";
+        } else if (alg == CertificateDecompress::BROTLI) {
+            certDecompressStr += "brotli,";
+        }
+    }
+    if (!certDecompressStr.empty()) {
+        certDecompressStr.pop_back();
+    }
+    resp->rcpExtendResponseInfo_->certificateDecompress = "{" + certDecompressStr + "}";
+    for (const auto &alg : certDecompress) {
+        if (alg == CertificateDecompress::ZLIB) {
+            SSL_CTX_add_cert_compression_alg(sslCtx, TLSEXT_cert_compression_zlib, nullptr,
+                                             CurlRequestParser::ZlibDecompress);
+        } else if (alg == CertificateDecompress::BROTLI) {
+            SSL_CTX_add_cert_compression_alg(sslCtx, TLSEXT_cert_compression_brotli, nullptr,
+                                             CurlRequestParser::BrotliDecompress);
+        }
+    }
+#endif
+}
+#ifdef RCP_USING_BORINGSSL
+int CurlRequestParser::ZlibDecompress(SSL *, CRYPTO_BUFFER **out, size_t uncompressedLen,
+                                      const uint8_t *in, size_t compressedLen)
+{
+    if (uncompressedLen > std::numeric_limits<uLongf>::max() ||
+        compressedLen > std::numeric_limits<uLong>::max()) {
+        RCP_LOGI("ZlibDecompress failed: size overflow");
+        return DECOMPRESS_FAILED;
+    }
+    uint8_t *data = nullptr;
+    *out = CRYPTO_BUFFER_alloc(&data, uncompressedLen);
+    if (*out == nullptr || data == nullptr) {
+        RCP_LOGI("ZlibDecompress failed: CRYPTO_BUFFER_alloc failed");
+        return DECOMPRESS_FAILED;
+    }
+    uLongf len = static_cast<uLongf>(uncompressedLen);
+    if (uncompress(data, &len, in, static_cast<uLong>(compressedLen)) != Z_OK) {
+        RCP_LOGI("ZlibDecompress failed: uncompress returned error");
+        CRYPTO_BUFFER_free(*out);
+        *out = nullptr;
+        return DECOMPRESS_FAILED;
+    }
+    if (len != uncompressedLen) {
+        RCP_LOGI("ZlibDecompress failed: length mismatch");
+        CRYPTO_BUFFER_free(*out);
+        *out = nullptr;
+        return DECOMPRESS_FAILED;
+    }
+    RCP_LOGD("ZlibDecompress success");
+    return DECOMPRESS_SUCCESS;
+}
+int CurlRequestParser::BrotliDecompress(SSL *, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
+                                        size_t compressedLen)
+{
+    uint8_t *data = nullptr;
+    *out = CRYPTO_BUFFER_alloc(&data, uncompressedLen);
+    if (*out == nullptr || data == nullptr) {
+        RCP_LOGI("BrotliDecompress failed: CRYPTO_BUFFER_alloc failed");
+        return DECOMPRESS_FAILED;
+    }
+    size_t len = uncompressedLen;
+    if (BrotliDecoderDecompress(compressedLen, in, &len, data) != BROTLI_DECODER_RESULT_SUCCESS) {
+        RCP_LOGI("BrotliDecompress failed: BrotliDecoderDecompress returned error");
+        CRYPTO_BUFFER_free(*out);
+        *out = nullptr;
+        return DECOMPRESS_FAILED;
+    }
+    if (len != uncompressedLen) {
+        RCP_LOGI("BrotliDecompress failed: length mismatch");
+        CRYPTO_BUFFER_free(*out);
+        *out = nullptr;
+        return DECOMPRESS_FAILED;
+    }
+    RCP_LOGD("BrotliDecompress success");
+    return DECOMPRESS_SUCCESS;
+}
+#endif
 } // namespace OHOS::NetStackExt::Rcp

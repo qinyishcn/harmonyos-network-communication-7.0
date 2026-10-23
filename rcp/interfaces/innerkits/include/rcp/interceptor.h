@@ -178,6 +178,8 @@ struct ExtendInfoWrapper {
     std::vector<std::string> tryConnectPort;
     int preferCellularTypeExtend = 0;
     bool throwCellularError = false;
+    std::string securityLayerType = "ssl-tls";
+    std::string certificateDecompress;
 };
 
 // This class is designed to be copyable.
@@ -186,8 +188,12 @@ struct ExtendInfoWrapper {
 class ExtendResponseInfo {
 private:
     std::shared_ptr<ExtendInfoWrapper> info_ = std::make_shared<ExtendInfoWrapper>();
+    bool plain_ = false;
 
 public:
+    void SetPlain(bool plain);
+    [[nodiscard]] bool IsPlain() const;
+    void ToAnonymous();
     std::shared_ptr<ExtendInfoWrapper> operator->() const;
     [[nodiscard]] std::string ToStringForErrLog();
     [[nodiscard]] std::string ToStringForSucLog();
@@ -226,6 +232,8 @@ private:
     void AddTimeConsumingInfo(ExtendResponseInfo &extResInfo);
     void AddSslErrorInfo(ExtendResponseInfo &extResInfo);
     void AddAllErrInfo(ExtendResponseInfo &extResInfo);
+protected:
+    bool plain_ = false;
 };
 
 class ExtResInfoInnerParser : public ExtResInfoParser {
@@ -239,7 +247,7 @@ private:
 
 class ExtResInfoJsonParser : public ExtResInfoParser {
 public:
-    ExtResInfoJsonParser(nlohmann::json &jsonContents) : extResInfoJson_(jsonContents) {}
+    explicit ExtResInfoJsonParser(nlohmann::json &jsonContents) : extResInfoJson_(jsonContents) {}
     nlohmann::json &extResInfoJson_;
 
 private:

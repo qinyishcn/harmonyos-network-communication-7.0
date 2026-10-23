@@ -25,6 +25,9 @@
       "SystemCapability.Security.Huks.Core",
       "SystemCapability.Security.Huks.Extension"
     ],
+    "features": [
+      "remote_communication_http_boringssl"
+    ],
     "adapted_system_type": [
       "standard"
     ],
@@ -45,6 +48,7 @@
         "cJSON",
         "init",
         "napi",
+        "node",
         "eventhandler",
         "ffrt",
         "netmanager_base",
@@ -61,14 +65,20 @@
         "curl",
         "libuv",
         "openssl",
+        "boringssl",
         "bundle_framework",
         "json",
         "cares",
-        "huks"
+        "huks",
+        "runtime_core",
+        "ets_frontend",
+        "netstack",
+        "openhitls",
+        "zlib",
+        "brotli"
       ],
       "third_party": [
-        "libbpf",
-        "zlib"
+        "libbpf"
       ]
     },
     "build": {
@@ -81,7 +91,9 @@
         "//foundation/communication/remote_communication/rcp:rcp",
         "//foundation/communication/remote_communication/rcp/frameworks/c/rcp:rcp_c",
         "//foundation/communication/remote_communication/rcp:prefer_cellular_regex_list",
-        "//foundation/communication/remote_communication/urpc:urpc"
+        "//foundation/communication/remote_communication/urpc:urpc",
+        "//foundation/communication/remote_communication/urpc:urpc_native",
+        "//foundation/communication/remote_communication/urpc:flowbuffer_native"
       ],
       "inner_kits": [
           {
@@ -94,10 +106,37 @@
                   ],
                   "header_base": "//foundation/communication/remote_communication/rcp/interfaces/innerkits/include"
               }
+          },
+          {
+              "type": "so",
+              "name": "//foundation/communication/remote_communication/urpc:flowbuffer_native",
+              "header": {
+                  "header_files": [
+                    "flowbuffer.h"
+                  ],
+                  "header_base": "//foundation/communication/remote_communication/urpc/flowbuf/export/cpp"
+              }
+          },
+          {
+              "type": "so",
+              "name": "//foundation/communication/remote_communication/urpc:urpc_native",
+              "header": {
+                  "header_files": [
+                    "urpc.h"
+                  ],
+                  "header_base": "//foundation/communication/remote_communication/urpc/rpc_cpp/interface"
+              }
+          },
+          {
+            "type": "so",
+            "name": "//foundation/communication/remote_communication/rcp/frameworks/c/quic:rcp_quic",
+            "header": {
+              "header_files": [
+                "rcp_quic.h"
+              ],
+              "header_base": "//foundation/communication/remote_communication/rcp/interfaces/kits/c"
+            }
           }
-      ],
-      "test": [
-        "//foundation/communication/remote_communication/test:unittest"
       ]
     }
   }

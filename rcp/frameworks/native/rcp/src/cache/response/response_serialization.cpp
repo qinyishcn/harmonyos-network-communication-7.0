@@ -205,7 +205,11 @@ DeserializeResult Deserialize(std::shared_ptr<CacheValue> &serializedResponse)
         return DeserializeResult::Error(Errors::ResponseCache::CorruptedResponse(), Error::FileSystem);
     }
 
-    if (metaDataSize + extensionSize + bodySize + HEADER_SIZE != serializedResponse->size()) {
+    uint64_t totalSize = static_cast<uint64_t>(metaDataSize) +
+                         static_cast<uint64_t>(extensionSize) +
+                         static_cast<uint64_t>(bodySize) +
+                         static_cast<uint64_t>(HEADER_SIZE);
+    if (totalSize != serializedResponse->size()) {
         return DeserializeResult::Error(Errors::ResponseCache::CorruptedResponse(), Error::FileSystem);
     }
 

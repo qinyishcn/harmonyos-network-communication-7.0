@@ -53,6 +53,7 @@ void RcpPrintLog(const char *fmt, ...);
 #endif
 
 #define RCP_C_LOGE(fmt, ...) RCP_HILOG_PRINT(ERROR, fmt, ##__VA_ARGS__)
+#define RCP_C_LOGW(fmt, ...) RCP_HILOG_PRINT(WARN, fmt, ##__VA_ARGS__)
 #define RCP_C_LOGI(fmt, ...) RCP_HILOG_PRINT(INFO, fmt, ##__VA_ARGS__)
 #define RCP_C_LOGD(fmt, ...) RCP_HILOG_PRINT(DEBUG, fmt, ##__VA_ARGS__)
 

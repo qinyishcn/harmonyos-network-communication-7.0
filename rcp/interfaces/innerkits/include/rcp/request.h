@@ -61,8 +61,10 @@ public:
     void SetRequestCookies(const RequestCookies &cookies);
     void SetTransferRange(const TransferRange &range);
     void SetConfiguration(const Configuration &configuration);
+    void SetConnectOnly(bool connectOnly);
     void AssociateData(const std::any &data);
     void SetCookiesIdentifier(std::string &&identifier);
+    void SetSessionPathPreference(PathPreference &&pathPreference);
     std::string &GetCookieRepoIdent();
     [[nodiscard]] std::string GetId() const;
     [[nodiscard]] Url GetUrl() const;
@@ -75,6 +77,7 @@ public:
     [[nodiscard]] std::any GetAssociatedData() const;
     [[nodiscard]] bool IsValidTimeout() const;
     [[nodiscard]] RequestTracer::Trace &GetTrace();
+    [[nodiscard]] bool IsConnectOnly() const;
 
 private:
     const std::string id_;
@@ -90,6 +93,8 @@ private:
     std::any associatedData_;
     RequestTracer::Trace trace_;
     mutable std::shared_mutex associatedDataMutex_;
+    bool connectOnly_ = false;
+    int32_t netId_ = -1;
 };
 
 class RequestParser {

@@ -190,16 +190,28 @@ struct CertificatePinning {
 };
 [[nodiscard]] HashAlgorithm GetHashAlgorithm(const std::string &hashAlgorithm);
 
+enum class CertificateDecompress : uint32_t {
+    ZLIB,
+    BROTLI,
+};
+enum class SecurityLayerType {
+    SSL_TLS,
+    TLCP,
+};
 struct SecurityConfiguration {
     bool skipCertificatesValidation = false;
     CertificateAuthority certificateAuthority;
     ValidationCallback validationCallback;
     ClientCertificate certificate;
+    ClientCertificate certificateEnc;
     TlsOption tlsOption;
     std::optional<TlsVersionRangeOptions> tlsRangeOptions;
     ServerAuthentication serverAuthentication;
+    SecurityLayerType securityLayerType = SecurityLayerType::SSL_TLS;
     std::vector<CertificatePinning> certificatePinning;
     std::vector<std::string> externCaPath;
+    bool alwaysGetIssuerName = false;
+    std::set<CertificateDecompress> certificateDecompress;
 };
 
 enum class ProxyTunnelMode { AUTO, ALWAYS };
@@ -370,6 +382,8 @@ enum class PathPreference {
     AUTO,
     WIFI,
     CELLULAR,
+    CELLULAR_IF_COULD,
+    MPTCP,
 };
 
 struct TransferRangeItem {
@@ -468,19 +482,30 @@ enum class ConnectionReusePolicy {
     NAIVE,
 };
 
+enum class HttpVersionToSelect {
+    AUTO,
+    HTTP1_0,
+    HTTP1_1,
+    HTTP2,
+    HTTP3,
+};
 struct TransferConfiguration {
     bool autoRedirect = true;
     long maxAutoRedirects = 50;
     Timeout timeout;
     bool assumesHTTP3Capable = false;
     PathPreference pathPreference = PathPreference::AUTO;
+    PathPreference sessionPathPreference = PathPreference::AUTO;
     std::string requestGroup;
     PausePolicy pausePolicy;
     std::string specifiedInterface;
+    std::string dnsSpecifiedInterface;
     OpenSocketFunction openSocket;
     bool setDefaultHTTPHeaders = true;
     std::optional<TcpConfiguration> tcpConfiguration;
     ConnectionReusePolicy connectionReusePolicy = ConnectionReusePolicy::NAIVE;
+    bool throwErrorWhenEnableCellularFailed = false;
+    HttpVersionToSelect httpVersionToSelect = HttpVersionToSelect::AUTO;
 };
 
 struct InfoToCollect {
@@ -501,6 +526,7 @@ struct TracingConfiguration {
     InfoToCollect infoToCollect;
     bool collectTimeInfo = false;
     HttpEventsHandler httpEventsHandler;
+    bool plaintextInException = false;
 };
 
 enum class ProxyType {

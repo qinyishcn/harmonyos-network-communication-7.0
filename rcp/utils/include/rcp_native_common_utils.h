@@ -136,9 +136,10 @@ bool IsValidIPV6(const std::string &ip);
 
 bool IsValidIP(const std::string &ip, int af);
 
-std::string ToAnonymousIp(const std::string &input);
+std::string ToAnonymousIp(const std::string &input, bool plain = true);
 
 std::string CombineStrings(const std::vector<std::string> &strs, const std::string &spliter);
+std::string CombineStringsAnonymous(const std::vector<std::string> &strs, const std::string &spliter, bool plain);
 
 std::string ConvertSockType(int sockType);
 

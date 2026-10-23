@@ -77,7 +77,10 @@ static std::shared_ptr<Session> GetSession(napi_env env, const std::string &sess
 
 class ExtResInfoNapiParser : public ExtResInfoParser {
 public:
-    ExtResInfoNapiParser(napi_env env, napi_value extendInfo) : env_(env), extendInfo_(extendInfo) {}
+    ExtResInfoNapiParser(napi_env env, napi_value extendInfo, bool plain) : env_(env), extendInfo_(extendInfo)
+    {
+        plain_ = plain;
+    }
 
 private:
     napi_env env_ = nullptr;
@@ -226,7 +229,7 @@ static napi_value CreateErrorMessageWithInfo(napi_env env, uint32_t errorCode, c
     if (info.has_value()) {
         napi_value extendInfo = NapiUtils::CreateObject(env);
         auto extInfo = info.value();
-        ExtResInfoNapiParser parser{env, extendInfo};
+        ExtResInfoNapiParser parser{env, extendInfo, extInfo.IsPlain()};
         parser.TraverseErrInfo(extInfo, extInfo->errorCode);
         NapiUtils::SetNamedProperty(env, result, "extendInfo", extendInfo);
     }
@@ -331,6 +334,18 @@ napi_value FetchBySession(napi_env env, napi_callback_info info)
         auto parseRet = NapiManager::GetInstance(env)->NotifyFetch(fetchId, requestNapi, fetchContext);
         if (parseRet != 0) {
             RCP_LOGE("Parse failed");
+        }
+        auto sessionPathPreference = session->GetConfiguration().sessionPathPreference;
+        if (sessionPathPreference == SessionPathPreference::AUTO) {
+            request->SetSessionPathPreference(PathPreference::AUTO);
+        } else if (sessionPathPreference == SessionPathPreference::CELLULAR_IF_COULD) {
+            request->SetSessionPathPreference(PathPreference::CELLULAR_IF_COULD);
+        } else if (sessionPathPreference == SessionPathPreference::MPTCP) {
+            request->SetSessionPathPreference(PathPreference::MPTCP);
+        } else {
+            RCP_LOGE("Ignore this Branch, sessionPathPreference type is invalid");
+            ThrowNapiError(env, Error::InvalidParameter);
+            return;
         }
         const std::string stageFetch = CommonUtils::DebugConfig::MakeDebugEvent(TraceEvents::FETCH, request->GetUrl());
         request->GetTrace().Tracepoint(stageFetch);
@@ -709,6 +724,43 @@ static napi_value GetCurrentClockTimeMs(napi_env env, napi_callback_info)
     return NapiUtils::CreateInt64(env, now);
 }
 
+napi_value ToAnonymous(napi_env env, napi_callback_info info)
+{
+    napi_value thisVal = nullptr;
+    size_t paramsCount = MAX_PARAM_NUM;
+    napi_value params[MAX_PARAM_NUM] = {nullptr};
+    auto undefined = NapiUtils::GetUndefined(env);
+    RCP_NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &paramsCount, params, &thisVal, nullptr), undefined);
+    if (paramsCount != 1) {
+        return undefined;
+    }
+    if (NapiUtils::GetValueType(env, params[0]) != napi_string) {
+        return undefined;
+    }
+    auto str = CommonUtils::ToAnonymousIp(NapiUtils::GetStringFromValueUtf8(env, params[0]), false);
+    return NapiUtils::CreateStringUtf8(env, str);
+}
+napi_value ToAnonymousArray(napi_env env, napi_callback_info info)
+{
+    napi_value thisVal = nullptr;
+    size_t paramsCount = MAX_PARAM_NUM;
+    napi_value params[MAX_PARAM_NUM] = {nullptr};
+    auto undefined = NapiUtils::GetUndefined(env);
+    RCP_NAPI_CALL_BASE(env, napi_get_cb_info(env, info, &paramsCount, params, &thisVal, nullptr), undefined);
+    if (paramsCount != PARAM_NUM_TWO) {
+        return undefined;
+    }
+    if (NapiUtils::GetValueType(env, params[0]) != napi_string) {
+        return undefined;
+    }
+    if (NapiUtils::GetValueType(env, params[1]) != napi_string) {
+        return undefined;
+    }
+    auto str = NapiUtils::GetStringFromValueUtf8(env, params[0]);
+    auto spliter = NapiUtils::GetStringFromValueUtf8(env, params[1]);
+    auto arr = CommonUtils::Split(str, spliter);
+    return NapiUtils::CreateStringUtf8(env, CommonUtils::CombineStringsAnonymous(arr, spliter, false));
+}
 static napi_property_descriptor g_descriptors[] = {
     DECLARE_NAPI_FUNCTION("getCurrentClockTimeMs", GetCurrentClockTimeMs),
     DECLARE_NAPI_FUNCTION("hasPermission", HasPermission),
@@ -738,7 +790,9 @@ static napi_property_descriptor g_descriptors[] = {
     DECLARE_NAPI_FUNCTION("parserAuthChallengeInfo", ParserAuthChallengeInfo),
     DECLARE_NAPI_FUNCTION("cleanNativeDefaultSession", CleanNativeDefaultSession),
     DECLARE_NAPI_FUNCTION("setCookies", SetCookies),
-    DECLARE_NAPI_FUNCTION("getCookies", GetCookies)
+    DECLARE_NAPI_FUNCTION("getCookies", GetCookies),
+    DECLARE_NAPI_FUNCTION("toAnonymous", ToAnonymous),
+    DECLARE_NAPI_FUNCTION("toAnonymousArray", ToAnonymousArray),
 };
 
 static napi_value InitModule(napi_env env, napi_value exports)

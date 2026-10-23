@@ -39,6 +39,11 @@ struct SessionListener {
     std::function<void()> onCanceled;
 };
 
+enum class SessionPathPreference {
+    AUTO,
+    CELLULAR_IF_COULD,
+    MPTCP,
+};
 struct SessionConfiguration {
     InterceptorsConfiguration interceptors;
     Configuration requestConfiguration;
@@ -48,6 +53,7 @@ struct SessionConfiguration {
     std::optional<RequestCookies> cookies;
     SessionListener sessionListener;
     ConnectionConfiguration connectionConfiguration;
+    SessionPathPreference sessionPathPreference = SessionPathPreference::AUTO;
 };
 
 /*

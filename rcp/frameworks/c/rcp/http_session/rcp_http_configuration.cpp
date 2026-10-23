@@ -19,11 +19,11 @@
 #include "rcp/session.h"
 #include "rcp_common_utils.h"
 
-#define PARSE_EVENT_HANDLER(handlerName, func)                                                        \
-    do {                                                                                              \
-        if (cEventsHandler->handlerName.callback) {                                                   \
-            tracingConfiguration.httpEventsHandler.handlerName = (func)(cEventsHandler->handlerName); \
-        }                                                                                             \
+#define PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, handlerName, func)                      \
+    do {                                                                                                  \
+        if ((cEventsHandler)->handlerName.callback) {                                                     \
+            (tracingConfiguration).httpEventsHandler.handlerName = (func)((cEventsHandler)->handlerName); \
+        }                                                                                                 \
     } while (0)
 
 using namespace OHOS::NetStackExt::Rcp;
@@ -128,12 +128,12 @@ static void RcpToCppHttpEventsHandler(TracingConfiguration &tracingConfiguration
                                       const Rcp_TracingConfiguration &cTracingConfiguration)
 {
     auto cEventsHandler = &cTracingConfiguration.httpEventsHandler;
-    PARSE_EVENT_HANDLER(onDataReceive, RcpMakeOnDataReceiveCallback);
-    PARSE_EVENT_HANDLER(onDownloadProgress, RcpMakeOnProgressCallback);
-    PARSE_EVENT_HANDLER(onUploadProgress, RcpMakeOnProgressCallback);
-    PARSE_EVENT_HANDLER(onHeaderReceive, RcpMakeOnHeaderReceiveCallback);
-    PARSE_EVENT_HANDLER(onDataEnd, RcpMakeOnVoidCallback);
-    PARSE_EVENT_HANDLER(onCanceled, RcpMakeOnVoidCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onDataReceive, RcpMakeOnDataReceiveCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onDownloadProgress, RcpMakeOnProgressCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onUploadProgress, RcpMakeOnProgressCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onHeaderReceive, RcpMakeOnHeaderReceiveCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onDataEnd, RcpMakeOnVoidCallback);
+    PARSE_EVENT_HANDLER(cEventsHandler, tracingConfiguration, onCanceled, RcpMakeOnVoidCallback);
 }
 
 static bool RcpSwitchTracingConfigurationVerbose(TracingConfiguration &tracingConfiguration)

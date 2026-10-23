@@ -54,13 +54,29 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
 │       ├── include
 │       └── src
 └── urpc
+    ├── flowbuf
+    │   ├── export/cpp
+    │   ├── include
+    │   └── src
+    ├── rpc_core
+    │   ├── include
+    │   └── src
+    ├── rpc_cpp
+    │   ├── include
+    │   ├── interface
+    │   └── src
     ├── frameworks
-    │   └── js
-    │       └── napi
-    │           └── urpc
-    │               └── src
-    │                   └── ts
-    └── src
+    │   └── js
+    │       └── napi
+    │           └── urpc
+    │               ├── include
+    │               └── src
+    │                   └── ts
+    └── test
+        ├── idl
+        ├── include
+        ├── messages
+        └── src
 ```
 
 ### 产品配置
@@ -109,7 +125,9 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
         "name": "remote_communication",
         "subsystem": "communication",
         "syscap": [
-          "SystemCapability.Collaboration.RemoteCommunication"
+          "SystemCapability.Collaboration.RemoteCommunication",
+          "SystemCapability.Security.Huks.Core",
+          "SystemCapability.Security.Huks.Extension"
         ],
         "adapted_system_type": [
           "standard"
@@ -149,7 +167,9 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
             "openssl",
             "bundle_framework",
             "json",
-            "cares"
+            "cares",
+            "huks",
+            "ets_frontend"
           ],
           "third_party": [
             "libbpf",
@@ -166,7 +186,11 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
             "//foundation/communication/remote_communication/rcp:rcp",
             "//foundation/communication/remote_communication/rcp/frameworks/c/rcp:rcp_c",
             "//foundation/communication/remote_communication/rcp:prefer_cellular_regex_list",
-            "//foundation/communication/remote_communication/urpc:urpc"
+            "//foundation/communication/remote_communication/urpc:urpc",
+            "//foundation/communication/remote_communication/urpc:urpc_native",
+            "//foundation/communication/remote_communication/urpc:flowbuffer_native",
+            "//foundation/communication/remote_communication/urpc:urpc_test_server",
+            "//foundation/communication/remote_communication/urpc:urpc_test_client"
           ],
           "inner_kits": [
             {
@@ -178,6 +202,26 @@ Remote Communication Kit包含RCP和URPC两大核心功能。
                   "rcp/request.h"
                 ],
                 "header_base": "//foundation/communication/remote_communication/rcp/interfaces/innerkits/include"
+              }
+            },
+            {
+              "type": "so",
+              "name": "//foundation/communication/remote_communication/urpc:flowbuffer_native",
+              "header": {
+                "header_files": [
+                  "flowbuffer.h"
+                ],
+                "header_base": "//foundation/communication/remote_communication/urpc/flowbuf/export/cpp"
+              }
+            },
+            {
+              "type": "so",
+              "name": "//foundation/communication/remote_communication/urpc:urpc_native",
+              "header": {
+                "header_files": [
+                  "urpc.h"
+                ],
+                "header_base": "//foundation/communication/remote_communication/urpc/rpc_cpp/interface"
               }
             }
           ]
@@ -404,7 +448,10 @@ ohos_shared_library("collaboration_rcp_native") {
   subsystem_name = "communication"
   part_name = "remote_communication"
   remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
+  cflags = [ 
+    "-frtti",
+    "-fstack-protector-all"
+  ]
 }
 
 collaboration_rcp_napi_sources = [
@@ -451,7 +498,10 @@ ohos_source_set("collaboration_rcp_static") {
   subsystem_name = "communication"
   part_name = "remote_communication"
   remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
+  cflags = [ 
+    "-frtti",
+    "-fstack-protector-all"
+  ]
 }
 
 ohos_shared_library("rcp") {
@@ -495,13 +545,172 @@ ohos_prebuilt_etc("prefer_cellular_regex_list") {
 
 ### URPC模块配置
 - 编辑文件：foundation/communication/remote_communication/urpc/BUILD.gn
+- 主要编译目标说明：
+  - `urpc_core`：RPC 核心库，负责底层传输、压缩、线程池等
+  - `flowbuffer_native`：FlowBuffer 序列化运行时库
+  - `urpc_native`：URPC C++ 主库，对外暴露 `urpc.h` 接口
+  - `urpc`：NAPI/ArkTS 绑定库，供应用层调用
+  - `urpc_test_server` / `urpc_test_client`：测试用 RPC 服务端/客户端
 ```
 import("//build/ohos.gni")
-import("//foundation/communication/remote_communication/remote_communication.gni")
-import("//build/config/components/ets_frontend/es2abc_config.gni")
 import("//build/config/components/ace_engine/ace_gen_obj.gni")
+import("//build/config/components/ets_frontend/es2abc_config.gni")
+import("//foundation/communication/remote_communication/remote_communication.gni")
 
-action("build_ts_js") {
+# ============================================
+# urpc_core - Core RPC library
+# ============================================
+ohos_shared_library("urpc_core") {
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+
+    cflags = [
+      "-Wall",
+      "-DSSL_AND_CRYPTO_INCLUDED",
+      "-DNSTACKX_WITH_HMOS_LINUX",
+      "-DNSTACKX_DEVICE_L2",
+      "-DENABLE_USER_LOG",
+      "-DNO_WITH_LZ4",
+      "-DBUILD_WITH_UNITRANS",
+      "-DOHOS_DEBUG",
+      "-D_FORTIFY_SOURCE=2",
+      "-O2",
+      "-fstack-protector-all"
+    ]
+    cflags_cc = cflags
+    include_dirs = [
+      "$URPC_DIR/rpc_core/include",
+      "$URPC_DIR/rpc_core/include/threadpool",
+      "$URPC_DIR/rpc_core/include/urma"
+    ]
+    sources = [
+      "$URPC_DIR/rpc_core/src/dcp_rpc_compress.c",
+      "$URPC_DIR/rpc_core/src/dcp_rpc_data.c",
+      "$URPC_DIR/rpc_core/src/dcp_rpc_data_inner.c",
+      "$URPC_DIR/rpc_core/src/dcp_rpc_list.c",
+      "$URPC_DIR/rpc_core/src/dcp_rpc_time.c",
+      "$URPC_DIR/rpc_core/src/dcp_rpc_verification.c",
+      "$URPC_DIR/rpc_core/src/threadpool/dcp_rpc_threadpool.c",
+      "$URPC_DIR/rpc_core/src/urma/urpc_tcp_adapter.c",
+      "$URPC_DIR/rpc_core/src/nstackx_log.c",
+      "$URPC_DIR/rpc_core/src/nstackx_timer.c",
+      "$URPC_DIR/rpc_core/src/nstackx_util.c",
+      "$URPC_DIR/rpc_core/src/sys_log.c",
+      "$URPC_DIR/rpc_core/src/sys_util.c"
+    ]
+
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "openssl:libcrypto_shared",
+      "openssl:libssl_shared"
+    ]
+
+    subsystem_name = "communication"
+    part_name = "remote_communication"
+}
+
+# ============================================
+# flowbuffer - Flow buffer library
+# ============================================
+ohos_shared_library("flowbuffer_native") {
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+
+    cflags = [
+      "-Wall",
+      "-D_FORTIFY_SOURCE=2",
+      "-O2",
+      "-fstack-protector-all"
+    ]
+    cflags_cc = cflags
+    include_dirs = [
+      "$URPC_DIR/flowbuf/export/cpp"
+    ]
+    sources = [
+      "$URPC_DIR/flowbuf/export/cpp/flowbuffer.cpp"
+    ]
+
+    external_deps = [
+      "bounds_checking_function:libsec_shared"
+    ]
+
+    part_name = "remote_communication"
+    subsystem_name = "communication"
+}
+
+# ============================================
+# urpc_cpp - Main URPC C++ library
+# ============================================
+ohos_shared_library("urpc_native") {
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+
+    cflags = [
+      "-Wall",
+      "-DSSL_AND_CRYPTO_INCLUDED",
+      "-DNSTACKX_WITH_HMOS_LINUX",
+      "-DNSTACKX_DEVICE_L2",
+      "-DENABLE_USER_LOG",
+      "-std=c++11",
+      "-frtti",
+      "-DBUILD_WITH_UNITRANS",
+      "-DOHOS_DEBUG",
+      "-D_FORTIFY_SOURCE=2",
+      "-O2",
+      "-fstack-protector-all"
+    ]
+    use_rtti = true
+    cflags_cc = cflags
+    include_dirs = [
+      "$URPC_DIR/rpc_cpp/include",
+      "$URPC_DIR/rpc_cpp/interface",
+      "$URPC_DIR/rpc_core/include",
+    ]
+    sources = [
+      "$URPC_DIR/rpc_cpp/src/async_client_tag.cpp",
+      "$URPC_DIR/rpc_cpp/src/id_map.cpp",
+      "$URPC_DIR/rpc_cpp/src/Instance.cpp",
+      "$URPC_DIR/rpc_cpp/src/option.cpp",
+      "$URPC_DIR/rpc_cpp/src/raw.cpp",
+      "$URPC_DIR/rpc_cpp/src/raw_command.cpp",
+      "$URPC_DIR/rpc_cpp/src/service.cpp",
+      "$URPC_DIR/rpc_cpp/src/Session.cpp",
+      "$URPC_DIR/rpc_cpp/src/stream.cpp",
+      "$URPC_DIR/rpc_cpp/src/Stub.cpp",
+      "$URPC_DIR/rpc_cpp/src/transform.cpp",
+      "$URPC_DIR/rpc_cpp/src/urpc_tool_func.cpp",
+    ]
+
+    deps = [
+      ":urpc_core",
+    ]
+
+    external_deps = [
+      "hilog:libhilog",
+      "bounds_checking_function:libsec_shared",
+      "netmanager_base:net_conn_manager_if"
+    ]
+
+    subsystem_name = "communication"
+    part_name = "remote_communication"
+}
+
+# ============================================
+# urpc NAPI - JavaScript binding
+# ============================================
+action("urpc_build_ts_js") {
   script = "//foundation/communication/remote_communication/rcp/build_ts_js.py"
 
   outFile_Path = target_out_dir + "/" + current_cpu
@@ -526,8 +735,12 @@ es2abc_gen_abc("gen_collaboration_urpc_abc") {
   dst_file = rebase_path(target_out_dir + "/collaboration_urpc.abc")
   in_puts = [ target_out_dir + "/collaboration_urpc.js" ]
   out_puts = [ target_out_dir + "/collaboration_urpc.abc" ]
-  extra_args = [ "--module" ]
-  extra_dependencies = [":build_ts_js"]
+  extra_args = [
+    "--module",
+    "--source-file=collaboration_urpc.js",
+    "--module-record-field-name=collaboration_urpc.js"
+  ]
+  extra_dependencies = [":urpc_build_ts_js"]
 }
 
 abc_output_path = get_label_info(":collaboration_urpc_abc", "target_out_dir")
@@ -535,12 +748,12 @@ abc_output_path = get_label_info(":collaboration_urpc_abc", "target_out_dir")
 gen_obj("collaboration_urpc_js") {
   input = "$target_out_dir/collaboration_urpc.js"
   if (use_mac || use_mingw_win || use_ios || use_linux) {
-    xml_obj_path = abc_output_path + "/collaboration_urpc_js.c"
+    xml_obj_path = abc_output_path + "/collaboration_urpc.c"
   } else {
-    xml_obj_path = abc_output_path + "/collaboration_urpc_js.o"
+    xml_obj_path = abc_output_path + "/collaboration_urpc.o"
   }
   output = xml_obj_path
-  snapshot_dep = [":build_ts_js"]
+  snapshot_dep = [":urpc_build_ts_js"]
 }
 
 gen_obj("collaboration_urpc_abc") {
@@ -554,30 +767,171 @@ gen_obj("collaboration_urpc_abc") {
   snapshot_dep = [ ":gen_collaboration_urpc_abc" ]
 }
 
-ohos_shared_library("urpc") {
+urpc_napi_sources = [
+  "frameworks/js/napi/urpc/src/collaboration_urpc.cpp",
+  "frameworks/js/napi/urpc/src/napi_parser.cpp",
+  "frameworks/js/napi/urpc/src/napi_flowbuf.cpp",
+  "frameworks/js/napi/urpc/src/napi_manager.cpp",
+  "frameworks/js/napi/urpc/src/napi_utils.cpp"
+]
+urpc_napi_deps = [
+  ":urpc_native",
+  ":gen_obj_src_collaboration_urpc_abc",
+  ":gen_obj_src_collaboration_urpc_js"
+]
+
+urpc_napi_external_deps = [
+  "hilog:libhilog",
+  "napi:ace_napi",
+  "bounds_checking_function:libsec_shared"
+]
+urpc_napi_include_dirs = [
+  "frameworks/js/napi/urpc/include",
+  "$URPC_DIR/rpc_cpp/interface",
+  "$URPC_DIR/rpc_core/include",
+]
+ohos_source_set("urpc_static") {
+  cflags = [
+    "-Wall",
+    "-DSSL_AND_CRYPTO_INCLUDED",
+    "-DNSTACKX_WITH_HMOS_LINUX",
+    "-DNSTACKX_DEVICE_L2",
+    "-DENABLE_USER_LOG",
+    "-std=c++11",
+    "-frtti",
+    "-DBUILD_WITH_UNITRANS",
+    "-DOHOS_DEBUG",
+    "-D_FORTIFY_SOURCE=2",
+    "-O2",
+    "-fstack-protector-all"
+  ]
+  use_rtti = true
+  cflags_cc = cflags
+  branch_protector_ret = "pac_ret"
+  sources = urpc_napi_sources
+  include_dirs = urpc_napi_include_dirs
+  deps = urpc_napi_deps
+  external_deps = urpc_napi_external_deps
   subsystem_name = "communication"
   part_name = "remote_communication"
-    
+}
+
+ohos_shared_library("urpc") {
+  deps = [ ":urpc_static" ]
+  external_deps = [ "hilog:libhilog" ]
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+  relative_install_dir = "module/hms/collaboration"
+  branch_protector_ret = "pac_ret"
+}
+
+# ============================================
+# urpc test server - supports Kit* test cases
+# ============================================
+ohos_executable("urpc_test_server") {
+  branch_protector_ret = "pac_ret"
+  install_enable = true
+
   sources = [
-    "src/collaboration_urpc.cpp",
+    "$URPC_DIR/test/src/urpc_test_server_main.cpp",
+    "$URPC_DIR/test/src/broker_service.cpp",
+    "$URPC_DIR/test/src/flowbuf_codec.cpp",
+    "$URPC_DIR/test/src/test_diag.cpp",
   ]
 
-  deps = [ 
-    ":gen_obj_src_collaboration_urpc_abc",
-    ":gen_obj_src_collaboration_urpc_js", 
+  include_dirs = [
+    "$URPC_DIR/test/include",
+    "$URPC_DIR/rpc_cpp/include",
+    "$URPC_DIR/rpc_cpp/interface",
+    "$URPC_DIR/rpc_core/include",
   ]
-    
+
+  cflags = [
+    "-Wall",
+    "-DSSL_AND_CRYPTO_INCLUDED",
+    "-DNSTACKX_WITH_HMOS_LINUX",
+    "-DNSTACKX_DEVICE_L2",
+    "-DENABLE_USER_LOG",
+    "-std=c++11",
+    "-frtti",
+    "-DBUILD_WITH_UNITRANS",
+    "-DOHOS_DEBUG",
+    "-D_FORTIFY_SOURCE=2",
+    "-O2",
+    "-fstack-protector-all"
+  ]
+  cflags_cc = cflags
+  use_rtti = true
+
+  deps = [
+    ":urpc_native",
+    ":urpc_core",
+  ]
+
   external_deps = [
-    "napi:ace_napi",
     "hilog:libhilog",
+    "bounds_checking_function:libsec_shared",
+    "openssl:libcrypto_shared",
+    "openssl:libssl_shared",
+    "netmanager_base:net_conn_manager_if",
   ]
-    
-  include_dirs = []
-    
-  remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
-    
-  relative_install_dir = "module/hms/collaboration"
+
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+}
+
+# ============================================
+# urpc test client - pairs with urpc_test_server for TLS/RPC validation
+# ============================================
+ohos_executable("urpc_test_client") {
+  branch_protector_ret = "pac_ret"
+  install_enable = true
+
+  sources = [
+    "$URPC_DIR/test/src/urpc_test_client_main.cpp",
+    "$URPC_DIR/test/src/flowbuf_codec.cpp",
+    "$URPC_DIR/test/src/test_diag.cpp",
+  ]
+
+  include_dirs = [
+    "$URPC_DIR/test/include",
+    "$URPC_DIR/rpc_cpp/include",
+    "$URPC_DIR/rpc_cpp/interface",
+    "$URPC_DIR/rpc_core/include",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-DSSL_AND_CRYPTO_INCLUDED",
+    "-DNSTACKX_WITH_HMOS_LINUX",
+    "-DNSTACKX_DEVICE_L2",
+    "-DENABLE_USER_LOG",
+    "-std=c++11",
+    "-frtti",
+    "-DBUILD_WITH_UNITRANS",
+    "-DOHOS_DEBUG",
+    "-D_FORTIFY_SOURCE=2",
+    "-O2",
+    "-fstack-protector-all"
+  ]
+  cflags_cc = cflags
+  use_rtti = true
+
+  deps = [
+    ":urpc_native",
+    ":urpc_core",
+  ]
+
+  external_deps = [
+    "hilog:libhilog",
+    "bounds_checking_function:libsec_shared",
+    "openssl:libcrypto_shared",
+    "openssl:libssl_shared",
+    "netmanager_base:net_conn_manager_if",
+  ]
+
+  subsystem_name = "communication"
+  part_name = "remote_communication"
 }
 ```
 

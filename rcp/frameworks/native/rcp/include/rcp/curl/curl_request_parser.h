@@ -24,6 +24,13 @@
 #include "rcp/cellular_connection_callback.h"
 #include "rcp/request.h"
 #include "rcp/response.h"
+#ifdef USE_OPENHITLS
+#include "hitls_cert_type.h"
+#endif
+#ifdef RCP_USING_BORINGSSL
+#include "openssl/ssl.h"
+#include "openssl/tls1.h"
+#endif
 
 namespace OHOS::NetStackExt::Rcp {
 static constexpr size_t MAX_IPV4_STR_LEN = 16;
@@ -45,9 +52,11 @@ public:
 private:
     [[nodiscard]] static CURLcode SSLCallbackProcess(CURL *curl, void *ctx, void *user);
     [[nodiscard]] static CURLcode SSLCaDirProcess(CURL *curl, void *ctx, void *user);
+    [[nodiscard]] static CURLcode TLCPCallbackProcess(CURL *curl, void *ctx, void *user);
     [[nodiscard]] static int ProxyValidationCallback(X509_STORE_CTX *ctx, void *arg);
     [[nodiscard]] static int ServerValidationCallback(X509_STORE_CTX *ctx, void *arg);
     [[nodiscard]] static curl_socket_t OpenSocket(void *user, curlsocktype purpose, curl_sockaddr *address);
+    [[nodiscard]] static curl_socket_t OpenMPTCPSocket(void *user, curlsocktype purpose, curl_sockaddr *address);
 
     [[nodiscard]] static uint32_t SetCommonOptions(CURL *curl, const std::shared_ptr<Response> &response);
     [[nodiscard]] static uint32_t SetSockOptFunction(CURL *curl);
@@ -90,6 +99,15 @@ private:
     [[nodiscard]] static uint32_t SetProxyTlsRangeOptions(CURL *curl, const std::shared_ptr<Response> &response);
     [[nodiscard]] static uint32_t SetPriorityProxyTlsOptions(CURL *curl, const std::shared_ptr<Response> &response);
     [[nodiscard]] static uint32_t SetHTTP3Support(CURL *curl, const std::shared_ptr<Request> &request);
+    [[nodiscard]] static uint32_t SetSecurityLayerType(CURL *curl, const std::shared_ptr<Response> &response);
+    [[nodiscard]] static uint32_t SetTLCPSecurity(CURL *curl, const SecurityConfiguration &securityConfiguration);
+    [[nodiscard]] static CURLcode HiTlsCaDirProcess(CURL *curl, void *ctx, void *user);
+    [[nodiscard]] static uint32_t CheckTLCPIsValid(CURL *curl, const std::shared_ptr<Response> &response);
+#ifdef USE_OPENHITLS
+    [[nodiscard]] static int32_t ProxyValidationHITLSCallback(HITLS_CERT_StoreCtx *ctx, void *arg);
+    [[nodiscard]] static int32_t ServerValidationHitlsCallback(HITLS_CERT_StoreCtx *ctx, void *arg);
+    [[nodiscard]] static uint32_t SetHitlsContext(CURL *curl, const std::shared_ptr<Response> &response);
+#endif
 
 #ifndef NODE_RCP
 
@@ -108,7 +126,19 @@ private:
                                   const std::shared_ptr<Request> &request,
                                   std::vector<StaticDnsRuleItem> &staticDnsRuleItems);
     static void SetIpVersion(const std::shared_ptr<Response> &response, int32_t netId);
+    static CellularNetconnCallback::CallbackWithCellular MakeBetterCellularCallback(
+        const std::shared_ptr<Response> &response, const RequestParser::RequestCallback &requestCallback);
+    int32_t RequestWithCellular(const std::shared_ptr<Response> &response, const RequestCallback &requestCallback);
+    static void RegisterCertificateDecompression(SSL_CTX *sslCtx, const Request *request,
+                                                 Response *resp);
+#ifdef RCP_USING_BORINGSSL
+  static int ZlibDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
+                            size_t compressedLen);
+  static int BrotliDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
+                              size_t compressedLen);
 #endif
+#endif
+    static void HandleCellularTimeout(const std::shared_ptr<Response> &response);
 };
 } // namespace OHOS::NetStackExt::Rcp
 #endif /* REMOTE_COMMUNICATION_CURL_REQUEST_PARSER_H */

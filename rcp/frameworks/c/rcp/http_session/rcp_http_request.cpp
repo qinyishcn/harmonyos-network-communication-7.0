@@ -19,6 +19,7 @@
 #include "rcp/request.h"
 #include "rcp_hash_map.h"
 #include "rcp_http_configuration.h"
+#include "rcp_trace.h"
 
 using namespace OHOS::NetStackExt::Rcp;
 
@@ -114,6 +115,15 @@ static std::shared_ptr<Form> RcpToCppForm(Rcp_Form *cForm)
         HMS_Rcp_MapIterateNext(ite);
     }
     HMS_Rcp_DestroyMapIterator(ite);
+
+    if (cForm->order.keys) {
+        form->keys = std::vector<std::string>();
+        for (size_t i = 0; i < cForm->order.size; i++) {
+            if (cForm->order.keys[i]) {
+                form->keys->emplace_back(cForm->order.keys[i]);
+            }
+        }
+    }
     return form;
 }
 
@@ -133,6 +143,31 @@ static GetDataCallback RcpMakeGetDataCallback(Rcp_GetDataCallback &getCallback)
             free(out);
             return std::make_shared<std::string>();
         }
+        std::string str(out, size);
+        free(out);
+        return std::make_shared<std::string>(str);
+    };
+}
+
+static GetDataCallback RcpMakeOnGetDataCallback(const Rcp_OnGetDataCallback &onGetDataCallback)
+{
+    return [callback = onGetDataCallback.callback,
+            userObject = onGetDataCallback.userObject](size_t maxSize) -> std::shared_ptr<std::string> {
+        if (callback == nullptr) {
+            return nullptr;
+        }
+
+        char *out = static_cast<char *>(malloc(maxSize * sizeof(char)));
+        if (out == nullptr) {
+            return nullptr;
+        }
+
+        size_t size = callback(userObject, reinterpret_cast<uint8_t *>(out), maxSize);
+        if (size == 0) {
+            free(out);
+            return std::make_shared<std::string>();
+        }
+
         std::string str(out, size);
         free(out);
         return std::make_shared<std::string>(str);
@@ -210,15 +245,40 @@ static std::shared_ptr<MultipartForm> RcpToCppMultipartForm(Rcp_MultipartForm *c
         HMS_Rcp_MapIterateNext(ite);
     }
     HMS_Rcp_DestroyMapIterator(ite);
+
+    if (cMultipartForm->order.keys) {
+        multipartForm->keys = std::vector<std::string>();
+        for (size_t i = 0; i < cMultipartForm->order.size; i++) {
+            if (cMultipartForm->order.keys[i]) {
+                multipartForm->keys->emplace_back(cMultipartForm->order.keys[i]);
+            }
+        }
+    }
     return multipartForm;
 }
 
-static std::shared_ptr<RequestContent> RcpToCppRequestContent(Rcp_RequestContent *cRequestContent)
+static std::shared_ptr<RequestContent> RcpToCppRequestContent(const Rcp_Request *cRequest,
+                                                              Rcp_RequestContent *cRequestContent)
 {
     if (cRequestContent == nullptr) {
         return nullptr;
     }
+
+    // Priority: Rcp_OnGetDataCallback > Rcp_GetDataCallback
     auto content = std::make_shared<RequestContent>();
+    if (cRequest != nullptr && cRequest->requestPrivate != nullptr) {
+        auto requestPrivate = static_cast<Rcp_RequestPrivate *>(cRequest->requestPrivate);
+        if (requestPrivate->getDataCallback.callback != nullptr) {
+            int64_t startTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    std::chrono::steady_clock::now().time_since_epoch())
+                                    .count();
+            RcpTraceApiEvent(RCP_API_RESULT_SUCCESS, RCP_CODE_SUCCESS, startTime, std::nullopt,
+                             "HMS_Rcp_SetRequestGetDataCallback");
+            content->SetGetDataCallback(RcpMakeOnGetDataCallback(requestPrivate->getDataCallback));
+            return content;
+        }
+    }
+
     switch (cRequestContent->type) {
         case RCP_CONTENT_TYPE_STRING:
             content->SetString(std::make_shared<std::string>(
@@ -329,11 +389,21 @@ static void RcpSetContentType(const std::shared_ptr<Headers> &headers, const std
     }
 }
 
-static void RcpSetContentTypeForRequest(const std::shared_ptr<Headers> &headers, Rcp_RequestContent *cRequestContent)
+static void RcpSetContentTypeForRequest(const Rcp_Request *cRequest, const std::shared_ptr<Headers> &headers,
+                                        Rcp_RequestContent *cRequestContent)
 {
     if (cRequestContent == nullptr || headers == nullptr) {
         return;
     }
+
+    if (cRequest != nullptr && cRequest->requestPrivate != nullptr) {
+        auto requestPrivate = static_cast<Rcp_RequestPrivate *>(cRequest->requestPrivate);
+        if (requestPrivate->getDataCallback.callback != nullptr) {
+            RcpSetContentType(headers, RCP_STRING_CONTENT_TYPE_OCTSTREAM);
+            return;
+        }
+    }
+    
     switch (cRequestContent->type) {
         case RCP_CONTENT_TYPE_STRING:
             RcpSetContentType(headers, RCP_STRING_CONTENT_TYPE_TEXT);
@@ -444,7 +514,7 @@ std::shared_ptr<Request> RcpToCppRequest(const Rcp_SessionConfiguration *cSessio
     // construct headers
     std::shared_ptr<Headers> headers = RcpToCppHeaders(cRequest->headers);
     RcpMergeHeadersFromSession(headers, cSessionConfiguration);
-    RcpSetContentTypeForRequest(headers, cRequest->content);
+    RcpSetContentTypeForRequest(cRequest, headers, cRequest->content);
     request->SetHeaders(headers);
 
     RequestCookies cookies;
@@ -454,7 +524,7 @@ std::shared_ptr<Request> RcpToCppRequest(const Rcp_SessionConfiguration *cSessio
 
     // construct content
     if (strcmp(cRequest->method, RCP_METHOD_GET) != 0 && strcmp(cRequest->method, RCP_METHOD_HEAD) != 0) {
-        request->SetContent(RcpToCppRequestContent(cRequest->content));
+        request->SetContent(RcpToCppRequestContent(cRequest, cRequest->content));
     }
 
     TransferRange range;
@@ -470,6 +540,10 @@ std::shared_ptr<Request> RcpToCppRequest(const Rcp_SessionConfiguration *cSessio
     RcpUpdateDataRecvCallback(configuration, cRequest);
     RcpUpdateStatusCodeRecvCallback(configuration, cRequest);
     request->SetConfiguration(configuration);
+    if (cRequest->requestPrivate != nullptr) {
+        auto requestPrivate = static_cast<Rcp_RequestPrivate *>(cRequest->requestPrivate);
+        request->SetConnectOnly(requestPrivate->connectOnly);
+    }
     return request;
 }
 } // namespace OHOS::NetStackExt::RcpC

@@ -573,8 +573,11 @@ bool IsValidIP(const std::string &ip, int af)
     }
 }
 
-std::string ToAnonymousIp(const std::string &input)
+std::string ToAnonymousIp(const std::string &input, bool plain)
 {
+    if (plain) {
+        return input;
+    }
     std::string maskedResult = input;
     // Mask ipv4 address.
     if (std::regex_match(maskedResult, IP_PATTERN) || std::regex_match(maskedResult, IP_MASK_PATTERN)) {
@@ -595,6 +598,19 @@ std::string CombineStrings(const std::vector<std::string> &strs, const std::stri
     for (size_t i = 0; i < strs.size(); ++i) {
         if (!strs[i].empty()) {
             res += strs[i];
+            if (i < strs.size() - 1) {
+                res += spliter;
+            }
+        }
+    }
+    return res;
+}
+std::string CombineStringsAnonymous(const std::vector<std::string> &strs, const std::string &spliter, bool plain)
+{
+    std::string res;
+    for (size_t i = 0; i < strs.size(); ++i) {
+        if (!strs[i].empty()) {
+            res += ToAnonymousIp(strs[i], plain);
             if (i < strs.size() - 1) {
                 res += spliter;
             }

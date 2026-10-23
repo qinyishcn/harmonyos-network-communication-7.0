@@ -14,6 +14,7 @@
  */
 
 #include <cstring>
+#include "securec.h"
 
 #include "rcp/response.h"
 #include "rcp_log.h"
@@ -36,8 +37,18 @@ static Rcp_DebugInfo *RcpToCDebugInfo(const std::vector<DebugInfo> &debugInfos)
             return head;
         }
         ptr->type = (Rcp_DebugEvent)element.type;
-        ptr->data.buffer = element.data.c_str();
         ptr->data.length = element.data.size();
+        ptr->data.buffer = static_cast<const char *>(malloc(ptr->data.length + 1));
+        if (ptr->data.buffer == nullptr) {
+            free(ptr);
+            return head;
+        }
+        if (memcpy_s(const_cast<char *>(ptr->data.buffer), ptr->data.length + 1,
+                      element.data.c_str(), ptr->data.length + 1) != EOK) {
+            free(const_cast<char *>(ptr->data.buffer));
+            free(ptr);
+            return head;
+        }
         ptr->next = nullptr;
         if (head == nullptr) {
             head = ptr;
@@ -139,6 +150,10 @@ static void RcpDestroyDebugInfo(Rcp_DebugInfo *debugInfo)
     Rcp_DebugInfo *current = debugInfo;
     while (current != nullptr) {
         auto next = current->next;
+        if (current->data.buffer != nullptr) {
+            free(const_cast<char *>(current->data.buffer));
+            current->data.buffer = nullptr;
+        }
         free(current);
         current = next;
     }
@@ -179,8 +194,11 @@ static void RcpDestroyResponseCookies(Rcp_ResponseCookies *cookies)
 static Rcp_ResponseCookies *RcpToCResponseCookies(const std::list<ResponseCookies> &cookies)
 {
     Rcp_ResponseCookies *head = nullptr;
-    Rcp_ResponseCookies *current;
+    Rcp_ResponseCookies *current = nullptr;
     for (const auto &cookie : cookies) {
+        if (cookie.name.empty()) {
+            continue;
+        }
         auto ptr = static_cast<Rcp_ResponseCookies *>(calloc(1, sizeof(Rcp_ResponseCookies)));
         if (ptr == nullptr) {
             RCP_C_LOGE("failed to alloc memory for Rcp_ResponseCookies");
@@ -190,6 +208,11 @@ static Rcp_ResponseCookies *RcpToCResponseCookies(const std::list<ResponseCookie
         }
 
         ptr->name = RcpCopyString(cookie.name);
+        if (ptr->name == nullptr) {
+            free(ptr);
+            RcpDestroyResponseCookies(head);
+            return nullptr;
+        }
         ptr->value = RcpCopyString(cookie.value);
         ptr->domain = RcpCopyString(cookie.domain);
         ptr->path = RcpCopyString(cookie.path);
@@ -207,6 +230,9 @@ static Rcp_ResponseCookies *RcpToCResponseCookies(const std::list<ResponseCookie
         ptr->rawSize = cookie.rawSize;
         ptr->originString = RcpCopyString(cookie.originString);
         ptr->cookieAttributes = RcpToCCookieAttributes(cookie.cookieAttributes);
+        if (ptr->cookieAttributes == nullptr) {
+            ptr->cookieAttributes = RcpToCCookieAttributes({});
+        }
 
         if (head == nullptr) {
             head = ptr;

@@ -150,6 +150,9 @@ OperationResult<std::vector<DeserializedRecord>> DeserializeRecords(const std::v
             return copyError;
         }
 
+        if (metaDataSize > RECORD_MAX_METADATA_SIZE || keySize > RECORD_MAX_KEY_SIZE) {
+            return copyError;
+        }
         auto temp = buffer.data() + offset + RECORD_HEADER_SIZE;
         record.metaData = {temp, temp + metaDataSize};
 

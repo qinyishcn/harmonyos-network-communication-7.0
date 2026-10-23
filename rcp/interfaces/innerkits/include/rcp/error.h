@@ -25,6 +25,8 @@ enum Error : uint32_t {
     NoErr = 0,
     PermissionDenied = 201,
     Parameter = 401,
+    DeviceNotSupport = 801,
+    EmulatorNotSupport = 804,
     InvalidParameter = ERROR_CODE_BASE + 401,
     Internal = ERROR_CODE_BASE + 999,
     NullPtr = Internal,

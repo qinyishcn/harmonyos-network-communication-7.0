@@ -47,6 +47,7 @@ private:
     static void DumpPerformTime(const std::shared_ptr<Response> &response, const TimeInfo &timeInfo, curl_off_t size);
     static void SendNetworkProfiler(const std::shared_ptr<Response> &response, const TimeInfo &timeInfo);
     static void AddContentLengthExtInfo(const std::shared_ptr<Response> &response);
+    static void SanitizeConnectOnlyResponse(const std::shared_ptr<Response> &response);
 };
 } // namespace OHOS::NetStackExt::Rcp
 #endif /* REMOTE_COMMUNICATION_CURL_RESPONSE_PARSER_H */

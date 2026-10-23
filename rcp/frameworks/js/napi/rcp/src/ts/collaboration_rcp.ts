@@ -336,6 +336,8 @@ export namespace rcp {
     setCookies(cookies: ResponseCookie[], identifier: string): Promise<undefined>;
 
     getCookies(identifier: string): Promise<ResponseCookie[] | undefined>;
+    toAnonymous(s: string): string;
+    toAnonymousArray(s: string, spliter: string): string;
   }
 
   const nativeRcp = <NativeRcp>requireInternal('collaboration.rcp');
@@ -461,8 +463,34 @@ export namespace rcp {
     return lackNet;
   }
 
+  interface EventParams {
+    trans_id: number;
+    api_name: string;
+    sdk_name: string;
+    begin_time: number;
+    end_time: number;
+    result: number;
+    error_code: number;
+    contents?: string;
+  }
+  function toAnonymousInner(extendInfo: object): object {
+    const res: object = { ...extendInfo };
+    // @ts-ignore
+    res.peer = nativeRcp.toAnonymous(extendInfo.peer ?? '');
+    // @ts-ignore
+    res.srcAddr = nativeRcp.toAnonymous(extendInfo.srcAddr ?? '');
+    // @ts-ignore
+    res.dstAddr = nativeRcp.toAnonymous(extendInfo.dstAddr ?? '');
+    // @ts-ignore
+    res.tryDns = nativeRcp.toAnonymousArray(extendInfo.tryDns ?? '', ',');
+    // @ts-ignore
+    res.recvDns = nativeRcp.toAnonymousArray(extendInfo.recvDns ?? '', ',');
+    // @ts-ignore
+    res.tryConnIp = nativeRcp.toAnonymousArray(extendInfo.tryConnIp ?? '', '|');
+    return res;
+  }
   function writeEvent(transId: number, result: number, errCode: number, beginTime: number, err?: NapiError,
-                      apiName?: string): void {
+                      apiName?: string, eventData?: string): void {
     if (!nativeRcp.isProcessorAdded()) {
       return;
     }
@@ -475,10 +503,7 @@ export namespace rcp {
     if (lackNet) {
       return;
     }
-    let event: AppEventInfo = {
-      domain: 'api_diagnostic',
-      name: 'api_exec_end',
-      params: {
+    let eventParams: EventParams = {
         trans_id: transId,
         api_name: apiName === undefined ? 'fetch' : apiName as string,
         sdk_name: 'RemoteCommunicationKit',
@@ -486,21 +511,18 @@ export namespace rcp {
         end_time: nativeRcp.getCurrentClockTimeMs(),
         result: result,
         error_code: errCode,
-      },
-      eventType: EventType.BEHAVIOR,
     };
     if (err?.extendInfo) {
-      event.params = {
-        trans_id: transId,
-        api_name: apiName === undefined ? 'fetch' : apiName as string,
-        sdk_name: 'RemoteCommunicationKit',
-        begin_time: beginTime,
-        end_time: nativeRcp.getCurrentClockTimeMs(),
-        result: result,
-        error_code: errCode,
-        contents: JSON.stringify(err.extendInfo),
-      };
+      eventParams.contents = JSON.stringify(toAnonymousInner(err.extendInfo as object));
+    } else if (eventData) {
+      eventParams.contents = eventData;
     }
+    const event: AppEventInfo = {
+      domain: 'api_diagnostic',
+      name: 'api_exec_end',
+      params: eventParams,
+      eventType: EventType.BEHAVIOR,
+      };
     hiAppEventNamespace.write(event).catch(() => {
       loge('event write failed');
     });
@@ -597,6 +619,7 @@ export namespace rcp {
 
   export type ConnectionReusePolicy = 'balanced' | 'forbidden' | 'naive';
 
+  export type HttpVersionSelectCallback = (url: URL) => HttpVersion;
   export interface PausePolicy {
     receiving?: ReceivingPausePolicy;
     sending?: SendingPausePolicy;
@@ -792,13 +815,16 @@ export namespace rcp {
     pausePolicy?: PausePolicy;
     setDefaultHTTPHeaders?: boolean;
     tcp?: TcpConfiguration;
-    connectionReusePolicy?: ConnectionReusePolicy;
+    throwErrorWhenEnableCellularFailed?: boolean;
+    httpVersionToSelect?: HttpVersion;
+    httpVersionSelectCallback?: HttpVersionSelectCallback;
   }
 
   export interface TracingConfiguration {
     verbose?: boolean;
     infoToCollect?: InfoToCollect;
     collectTimeInfo?: boolean;
+    plaintextInException?: boolean;
     httpEventsHandler?: HttpEventsHandler;
   }
 
@@ -896,15 +922,20 @@ export namespace rcp {
 
   export type OnAuthenticationChallenge = (info: AuthenticationChallengeInfo[], response: Response, 
       challengeCount: number) => ServerAuthentication | null;
+  export type SecurityLayerType = 'ssl-tls' | 'tlcp';
 
+  export type CertificateDecompress = 'zlib' | 'brotli';
   export interface SecurityConfiguration {
     remoteValidation?: 'system' | 'skip' | CertificateAuthority | ValidationCallback;
     certificate?: ClientCertificate;
+    certificateEnc?: ClientCertificate;
     tlsOptions?: 'system' | CipherSuite[] | TlsV13Option | TlsV12Option | TlsV11Option | TlsV10Option;
     tlsRange?: TlsVersionRangeOptions;
     serverAuthentication?: ServerAuthentication;
     certificatePinning?: CertificatePinning | CertificatePinning[];
     challenge?: OnAuthenticationChallenge;
+    securityLayerType?: SecurityLayerType;
+    certificateDecompress?: CertificateDecompress | CertificateDecompress[];
   }
 
   function tlsRangeValid(request: Request): void {
@@ -1035,6 +1066,7 @@ export namespace rcp {
     configuration?: Configuration;
     destination?: ResponseBodyDestination;
     cacheControl?: CacheControl;
+    connectOnly?: boolean;
 
     private readonly originalUrl: URLOrString;
     private urlWasParsed: boolean;
@@ -1043,7 +1075,9 @@ export namespace rcp {
 
     cloneUrl(baseUrl?: URLOrString): Request {
       const cloneUrl = this.urlWasParsed ? this._url.href : combineURLs(this.originalUrl, baseUrl);
-      return new Request(cloneUrl);
+      const cloned = new Request(cloneUrl);
+      cloned.connectOnly = this.connectOnly;
+      return cloned;
     }
 
     constructor(
@@ -1077,6 +1111,7 @@ export namespace rcp {
       this.transferRange = transferRange;
       this.configuration = configuration;
       this.destination = destination;
+      this.connectOnly = false;
     }
   }
 
@@ -1653,6 +1688,25 @@ export namespace rcp {
 
     checkPausePolicy(transfer.pausePolicy);
     checkTcpConfiguration(transfer.tcp);
+    checkHttpVersionToSelect(request);
+  }
+  function checkHttpVersionToSelect(request: Request): void {
+    const transfer = request.configuration?.transfer;
+    if (!transfer) {
+      return;
+    }
+    const callback = transfer.httpVersionSelectCallback;
+    if (!callback) {
+      return;
+    }
+    let httpVersionToSelect: HttpVersion | undefined = undefined;
+    const result = callback(request.url);
+    if (result && ['1.0', '1.1', '2', '3'].includes(result)) {
+      httpVersionToSelect = result;
+    } else {
+      return;
+    }
+    transfer.httpVersionToSelect = httpVersionToSelect;
   }
 
   function checkPausePolicy(pausePolicy: PausePolicy | undefined): void {
@@ -2261,7 +2315,6 @@ export namespace rcp {
         await fsNamespace.close(fd);
         return resp;
       } catch (e) {
-        loge(JSON.stringify(e));
         await fsNamespace.close(fd).catch();
         throw e;
       }
@@ -2498,7 +2551,6 @@ export namespace rcp {
         } else {
           writeEvent(transferId, 1, code, beginTime, e as NapiError);
         }
-        loge(JSON.stringify(e));
         if (fdWrapper.fd > 0) {
           await fsNamespace.close(fdWrapper.fd).catch((e) => {
             // we intentionally suppress any error on close to report the initial error
@@ -2507,6 +2559,13 @@ export namespace rcp {
         }
         throw e;
       } finally {
+        const httpVersionToSelect = request.configuration?.transfer?.httpVersionToSelect;
+        if (httpVersionToSelect) {
+          const httpBeginTime = nativeRcp.getCurrentClockTimeMs();
+          const httpTransferId = g_transferId;
+          ++g_transferId;
+          writeEvent(httpTransferId, 0, 0, httpBeginTime, undefined, 'httpVersionSelectCallback', httpVersionToSelect);
+        }
         delete this.requests[fetchId];
       }
     }
@@ -2541,6 +2600,25 @@ export namespace rcp {
         ++g_transferId;
         writeEvent(transferId, 0, 0, beginTime, undefined, 'cookiesStorage');
       }
+      if (requestToProcess?.configuration?.transfer?.throwErrorWhenEnableCellularFailed) {
+          const transferId = g_transferId;
+          ++g_transferId;
+          writeEvent(transferId, 0, 0, beginTime, undefined, 'throwErrorWhenEnableCellularFailed');
+      }
+      const securityLayerType = requestToProcess?.configuration?.security?.securityLayerType;
+      if (securityLayerType) {
+        const transferId = g_transferId;
+        ++g_transferId;
+        writeEvent(transferId, 0, 0, beginTime, undefined, 'securityLayerType', securityLayerType);
+      }
+      const certificateDecompress = requestToProcess?.configuration?.security?.certificateDecompress;
+      if (certificateDecompress) {
+        const transferId = g_transferId;
+        ++g_transferId;
+        const decompressionAlgorithms = Array.isArray(certificateDecompress)
+          ? certificateDecompress.join(',') : certificateDecompress;
+        writeEvent(transferId, 0, 0, beginTime, undefined, 'certificateDecompress', decompressionAlgorithms);
+      }
     }
 
     fetch(request: Request): Promise<Response> {
@@ -2548,6 +2626,14 @@ export namespace rcp {
         throw nativeRcp.getError('permissionDenied');
       }
       const requestToProcess = this.combineRequestAndSessionData(request);
+      if (this.configuration?.sessionPathPreference !== undefined) {
+        if ((this.configuration.sessionPathPreference !== 'auto' &&
+          requestToProcess?.configuration?.transfer?.pathPreference === 'cellular') ||
+          (this.configuration.sessionPathPreference === 'mptcp' &&
+            requestToProcess?.configuration?.transfer?.assumesHTTP3Capable)) {
+            throw nativeRcp.getError('invalidParameter');
+        }
+      }
       this.writeEventForRequest(requestToProcess);
 
       let promise = this.handler.handle({
@@ -2754,6 +2840,7 @@ export namespace rcp {
     onClosed?: OnClosed;
   }
 
+  export type SessionPathPreference = 'auto' | 'cellular-if-could' | 'mptcp';
   export interface SessionConfiguration {
     interceptors?: Interceptor[];
     requestConfiguration?: Configuration;
@@ -2765,6 +2852,7 @@ export namespace rcp {
     sessionListener?: SessionListener;
     connectionConfiguration?: ConnectionConfiguration;
     cookieRepository?: CookieRepository;
+    sessionPathPreference?: SessionPathPreference;
   }
 
   // Ts can register a constructor to native Napi

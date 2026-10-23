@@ -62,6 +62,11 @@ rcp_c_external_deps = [
 ]
 
 ohos_shared_library("rcp_c") {
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   sources = rcp_c_sources
   output_extension = "so"
@@ -72,6 +77,9 @@ ohos_shared_library("rcp_c") {
   subsystem_name = "communication"
   part_name = "remote_communication"
   remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
+  cflags = [ 
+    "-frtti",
+    "-fstack-protector-all"
+  ]
   relative_install_dir = "ndk"
 }

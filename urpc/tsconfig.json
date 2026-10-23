@@ -10,5 +10,8 @@
     "noImplicitThis": false,
     "suppressImplicitAnyIndexErrors": true,
     "strictNullChecks": false
-  }
+  },
+  "include": [
+    "./frameworks/js/napi/urpc/src/ts/**/*.ts"
+  ]
 }

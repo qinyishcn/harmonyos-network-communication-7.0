@@ -20,10 +20,22 @@
 #include <vector>
 
 #include "openssl/ssl.h"
+#ifdef USE_OPENHITLS
+#include "hitls_pki_types.h"
+#include "hitls_pki_x509.h"
+#include "bsl_list.h"
+#include "bsl_sal.h"
+#include "hitls_type.h"
+#include "hitls_cert_type.h"
+#include "hitls_config.h"
+#endif
 
 namespace OHOS::NetStackExt::Rcp {
 std::vector<std::string> GetRemotePartyCertificates(X509_STORE_CTX *ctx);
 bool CheckStore(X509_STORE *storeToCheck, const char *certificateSubject, const char *certificateSerialNumber);
 std::string ConvertTlsVersionToString(long version);
+#ifdef USE_OPENHITLS
+std::vector<std::string> GetRemotePartyHITLSCertificates(HITLS_CERT_StoreCtx *ctx);
+#endif
 } // namespace OHOS::NetStackExt::Rcp
 #endif // REMOTE_COMMUNICATION_SSL_UTILS_H

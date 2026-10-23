@@ -35,7 +35,8 @@ Rcp_Form *HMS_Rcp_CreateForm(void)
         free(form);
         return NULL;
     }
-
+    form->order.keys = NULL;
+    form->order.size = 0;
     return form;
 }
 
@@ -68,6 +69,12 @@ void HMS_Rcp_DestroyForm(Rcp_Form *form)
         HMS_Rcp_DestroyMapWithValue(form->fields, HMS_Rcp_DestroyFormValue);
         form->fields = NULL;
     }
+
+    for (size_t i = 0; i < form->order.size; ++i) {
+        free((void*)form->order.keys[i]);
+    }
+    free((void*)form->order.keys);
+    form->order.keys = NULL;
     free(form);
 }
 
@@ -133,6 +140,77 @@ Rcp_FormFieldValue *HMS_Rcp_GetFormValue(Rcp_Form *form, const char *key)
     return (Rcp_FormFieldValue *)HMS_Rcp_GetMapEntry(form->fields, key);
 }
 
+uint32_t HMS_Rcp_SafeCopyOneKey(char **keys, size_t copyingIndex, Rcp_FormOrder order)
+{
+    keys[copyingIndex] = strdup(order.keys[copyingIndex]);
+    if (!keys[copyingIndex]) {
+        for (size_t j = 0; j < copyingIndex; ++j) {
+            free(keys[j]);
+        }
+        free(keys);
+        return RCP_CODE_NO_MEMORY;
+    }
+    return RCP_CODE_SUCCESS;
+}
+
+uint32_t HMS_Rcp_SetFormOrder(Rcp_Form *form, Rcp_FormOrder order)
+{
+    if (!form || !order.keys || !order.size) {
+        return RCP_CODE_PARAM_ERR;
+    }
+
+    Rcp_FormOrder newOrder;
+    newOrder.size = order.size;
+    char **keys = (char**)calloc(order.size, sizeof(char*));
+    if (!keys) {
+        RCP_C_LOGE("failed to malloc memory for form order keys!");
+        return RCP_CODE_NO_MEMORY;
+    }
+
+    for (size_t copyingIndex = 0; copyingIndex < order.size; ++copyingIndex) {
+        if (order.keys[copyingIndex]) {
+            if (HMS_Rcp_SafeCopyOneKey(keys, copyingIndex, order) != RCP_CODE_SUCCESS) {
+                RCP_C_LOGE("copy form key error!");
+                return RCP_CODE_NO_MEMORY;
+            }
+        } else {
+            keys[copyingIndex] = NULL;
+        }
+    }
+    newOrder.keys = (const char * const *)keys;
+    form->order = newOrder;
+    return RCP_CODE_SUCCESS;
+}
+
+uint32_t HMS_Rcp_SetMultipartFormOrder(Rcp_MultipartForm *multipartForm, Rcp_FormOrder order)
+{
+    if (!multipartForm || !order.keys || !order.size) {
+        return RCP_CODE_PARAM_ERR;
+    }
+
+    Rcp_FormOrder newOrder;
+    newOrder.size = order.size;
+    char **keys = (char**)calloc(order.size, sizeof(char*));
+    if (!keys) {
+        RCP_C_LOGE("failed to malloc memory for multipartForm order keys!");
+        return RCP_CODE_NO_MEMORY;
+    }
+
+    for (size_t copyingIndex = 0; copyingIndex < order.size; ++copyingIndex) {
+        if (order.keys[copyingIndex]) {
+            if (HMS_Rcp_SafeCopyOneKey(keys, copyingIndex, order) != RCP_CODE_SUCCESS) {
+                RCP_C_LOGE("copy multipart form key error!");
+                return RCP_CODE_NO_MEMORY;
+            }
+        } else {
+            keys[copyingIndex] = NULL;
+        }
+    }
+    newOrder.keys = (const char * const *)keys;
+    multipartForm->order = newOrder;
+    return RCP_CODE_SUCCESS;
+}
+
 Rcp_MultipartForm *HMS_Rcp_CreateMultipartForm(void)
 {
     Rcp_MultipartForm *multipartForm = (Rcp_MultipartForm *)malloc(sizeof(Rcp_MultipartForm));
@@ -146,6 +224,8 @@ Rcp_MultipartForm *HMS_Rcp_CreateMultipartForm(void)
         free(multipartForm);
         return NULL;
     }
+    multipartForm->order.keys = NULL;
+    multipartForm->order.size = 0;
 
     return multipartForm;
 }
@@ -173,6 +253,12 @@ void HMS_Rcp_DestroyMultipartForm(Rcp_MultipartForm *multipartForm)
         HMS_Rcp_DestroyMapWithValue(multipartForm->fields, HMS_Rcp_DestroyMultipartFormValue);
         multipartForm->fields = NULL;
     }
+
+    for (size_t i = 0; i < multipartForm->order.size; ++i) {
+        free((void*)multipartForm->order.keys[i]);
+    }
+    free((void*)multipartForm->order.keys);
+    multipartForm->order.keys = NULL;
     free(multipartForm);
 }
 

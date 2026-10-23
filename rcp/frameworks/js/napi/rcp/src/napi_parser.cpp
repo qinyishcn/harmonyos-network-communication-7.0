@@ -193,6 +193,7 @@ DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<Url>, BaseAddressUrl);
 DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<RequestCookies>, SessionRequestCookies);
 DEFINE_CLASS_NAPI_PARSER_RENAME(std::vector<CertificatePinning>, CertificatePinningArray);
 DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<TlsVersionRangeOptions>, TlsRange);
+DEFINE_CLASS_NAPI_PARSER_RENAME(std::set<CertificateDecompress>, CertificateDecompressSet);
 
 struct ConnectionConfigurationNapiParser : TsToCppNapiParser<ConnectionConfiguration> {
     explicit ConnectionConfigurationNapiParser(ConnectionConfiguration &configuration)
@@ -214,6 +215,10 @@ uint32_t FetchContextNapiParser::Parse(napi_env env, napi_value arg)
                                    cppObject->request->transferRange_);
     ROOT_PARSE_TO_CPP_CALL_WRAPPER(env, arg, "configuration", ConfigurationNapiParser,
                                    cppObject->request->configuration_);
+    auto connectOnlyNapi = NapiUtils::GetNamedProperty(env, arg, "connectOnly");
+    if (NapiUtils::GetValueType(env, connectOnlyNapi) == napi_boolean) {
+        cppObject->request->SetConnectOnly(NapiUtils::GetBooleanFromValue(env, connectOnlyNapi));
+    }
     return 0;
 }
 
@@ -604,6 +609,27 @@ void SetConnectionReusePolicy(napi_env env, napi_value arg, TransferConfiguratio
     }
 }
 
+void SetHttpVersionToSelect(napi_env env, napi_value arg, TransferConfiguration &cppObject)
+{
+    auto httpVersionToSelect = NapiUtils::GetNamedProperty(env, arg, "httpVersionToSelect");
+    if (NapiUtils::GetValueType(env, httpVersionToSelect) == napi_string) {
+        auto httpVersionToSelectValue = NapiUtils::GetStringFromValueUtf8(env, httpVersionToSelect);
+        if (httpVersionToSelectValue.empty()) {
+            return;
+        }
+        if (httpVersionToSelectValue == "1.0") {
+            cppObject.httpVersionToSelect = HttpVersionToSelect::HTTP1_0;
+        } else if (httpVersionToSelectValue == "1.1") {
+            cppObject.httpVersionToSelect = HttpVersionToSelect::HTTP1_1;
+        } else if (httpVersionToSelectValue == "2") {
+            cppObject.httpVersionToSelect = HttpVersionToSelect::HTTP2;
+        } else if (httpVersionToSelectValue == "3") {
+            cppObject.httpVersionToSelect = HttpVersionToSelect::HTTP3;
+        } else {
+            cppObject.httpVersionToSelect = HttpVersionToSelect::AUTO;
+        }
+    }
+}
 uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
 {
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "timeout", TimeoutNapiParser, cppObject.timeout);
@@ -638,6 +664,7 @@ uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
 
     SetConnectionReusePolicy(env, arg, cppObject);
 
+    SetHttpVersionToSelect(env, arg, cppObject);
     // Here emplace some default value to TcpConfiguration
     // When value is -1, they would not be set to kernel
     TcpConfiguration tcp{
@@ -658,6 +685,11 @@ uint32_t TransferConfigurationNapiParser::Parse(napi_env env, napi_value arg)
         }
     }
     cppObject.tcpConfiguration.emplace(tcp);
+    auto throwCellularErrorValueNapi = NapiUtils::GetNamedProperty(env, arg, "throwErrorWhenEnableCellularFailed");
+    if (NapiUtils::GetValueType(env, throwCellularErrorValueNapi) == napi_boolean) {
+        transferConfiguration.throwErrorWhenEnableCellularFailed =
+            NapiUtils::GetBooleanFromValue(env, throwCellularErrorValueNapi);
+    }
 
     return 0;
 }
@@ -776,6 +808,7 @@ uint32_t TransferRangeNapiParser::Parse(napi_env env, napi_value arg)
 uint32_t TracingConfigurationNapiParser::Parse(napi_env env, napi_value arg)
 {
     cppObject.verbose = NapiUtils::GetBooleanProperty(env, arg, "verbose");
+    cppObject.plaintextInException = NapiUtils::GetBooleanProperty(env, arg, "plaintextInException");
     auto collectTimeInfoNapi = NapiUtils::GetNamedProperty(env, arg, "collectTimeInfo");
     if (NapiUtils::GetValueType(env, collectTimeInfoNapi) == napi_boolean) {
         cppObject.collectTimeInfo = NapiUtils::GetBooleanFromValue(env, collectTimeInfoNapi);
@@ -947,12 +980,22 @@ uint32_t SecurityConfigurationNapiParser::Parse(napi_env env, napi_value arg)
     }
 
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificate", ClientCertificateNapiParser, cppObject.certificate);
+    PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificateEnc", ClientCertificateNapiParser, cppObject.certificateEnc);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "serverAuthentication", ServerAuthenticationNapiParser,
                               cppObject.serverAuthentication);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "tlsRange", TlsRangeNapiParser, cppObject.tlsRangeOptions);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "tlsOptions", TlsOptionNapiParser, cppObject.tlsOption);
     PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificatePinning", CertificatePinningArrayNapiParser,
                               cppObject.certificatePinning);
+    PARSE_TO_CPP_CALL_WRAPPER(env, arg, "certificateDecompress", CertificateDecompressSetNapiParser,
+                              cppObject.certificateDecompress);
+    if (NapiUtils::HasNamedProperty(env, arg, "securityLayerType")) {
+        auto securityLayerType =
+            NapiUtils::GetStringFromValueUtf8(env, NapiUtils::GetNamedProperty(env, arg, "securityLayerType"));
+        if (securityLayerType == "tlcp") {
+            cppObject.securityLayerType = SecurityLayerType::TLCP;
+        }
+    }
     return 0;
 }
 
@@ -997,6 +1040,34 @@ uint32_t CertificatePinningArrayNapiParser::Parse(napi_env env, napi_value arg)
         }
     } else {
         SetCertificatePinning(env, arg, cppObject);
+    }
+    return 0;
+}
+uint32_t CertificateDecompressSetNapiParser::Parse(napi_env env, napi_value arg)
+{
+    auto insertAlg = [this, env](napi_value element) {
+        if (NapiUtils::GetValueType(env, element) == napi_string) {
+            auto decompressAlg = NapiUtils::GetStringFromValueUtf8(env, element);
+            if (decompressAlg == "zlib") {
+                cppObject.insert(CertificateDecompress::ZLIB);
+            } else if (decompressAlg == "brotli") {
+                cppObject.insert(CertificateDecompress::BROTLI);
+            }
+        }
+    };
+    if (NapiUtils::GetValueType(env, arg) == napi_undefined) {
+        return 0;
+    }
+    if (NapiUtils::GetValueType(env, arg) == napi_string) {
+        insertAlg(arg);
+    } else if (NapiUtils::GetValueType(env, arg) == napi_object) {
+        if (NapiUtils::IsArray(env, arg)) {
+            auto length = NapiUtils::GetArrayLength(env, arg);
+            for (uint32_t i = 0; i < length; i++) {
+                auto element = NapiUtils::GetArrayElement(env, arg, i);
+                insertAlg(element);
+            }
+        }
     }
     return 0;
 }
@@ -1272,6 +1343,18 @@ uint32_t SessionConfigurationNapiParser::Parse(napi_env env, napi_value arg)
 {
     auto connectionConfigurationNapi = NapiUtils::GetNamedProperty(env, arg, "connectionConfiguration");
     (void)ConnectionConfigurationNapiParser(cppObject.connectionConfiguration).Parse(env, connectionConfigurationNapi);
+    auto sessionPathPreference = NapiUtils::GetStringPropertyUtf8(env, arg, "sessionPathPreference");
+    if (!sessionPathPreference.empty()) {
+        if (sessionPathPreference == "auto") {
+            cppObject.sessionPathPreference = SessionPathPreference::AUTO;
+        } else if (sessionPathPreference == "cellular-if-could") {
+            cppObject.sessionPathPreference = SessionPathPreference::CELLULAR_IF_COULD;
+        } else if (sessionPathPreference == "mptcp") {
+            cppObject.sessionPathPreference = SessionPathPreference::MPTCP;
+        } else {
+            RCP_LOGE("Ignore this Branch, sessionPathPreference type is invalid");
+        }
+    }
     return 0;
 }
 

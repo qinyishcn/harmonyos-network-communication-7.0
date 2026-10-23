@@ -1,0 +1,161 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//foundation/communication/remote_communication/remote_communication.gni")
+
+# EAT (TongTu URMA QUIC library) source directory, compiled from source instead
+# of the closed-source liburma binary.
+EAT_DIR = "$RCP_DIR/frameworks/c/quic/eat"
+
+quic_sources = [
+  "quic_log.cpp",
+]
+
+eat_sources = []
+if (!defined(is_emulator) || !is_emulator) {
+  quic_sources += [
+    "quic_utils.cpp",
+    "quic_eat_stream.cpp",
+    "quic_eat_setopt.cpp",
+    "quic_eat_getinfo.cpp",
+    "quic_eat_conn.cpp",
+    "quic_dns.cpp",
+    "quic_certificate.cpp",
+  ]
+
+  # EAT protocol sources
+  eat_sources += [
+    "$EAT_DIR/src/common/bit_map.c",
+    "$EAT_DIR/src/common/cache.c",
+    "$EAT_DIR/src/common/flex_cache.c",
+    "$EAT_DIR/src/common/hash_map.c",
+    "$EAT_DIR/src/common/lock_free_queue.c",
+    "$EAT_DIR/src/common/log.c",
+    "$EAT_DIR/src/common/packet_number_queue.c",
+    "$EAT_DIR/src/common/range.c",
+    "$EAT_DIR/src/common/timer.c",
+    "$EAT_DIR/src/common/utils.c",
+    "$EAT_DIR/src/platform/clock.c",
+    "$EAT_DIR/src/platform/posix/platform_mutex.c",
+    "$EAT_DIR/src/platform/posix/platform_posix.c",
+    "$EAT_DIR/src/core/api.c",
+    "$EAT_DIR/src/core/binding.c",
+    "$EAT_DIR/src/core/connection.c",
+    "$EAT_DIR/src/core/defines.c",
+    "$EAT_DIR/src/core/network_quality_report.c",
+    "$EAT_DIR/src/core/packet.c",
+    "$EAT_DIR/src/core/packet_pacing.c",
+    "$EAT_DIR/src/core/proto.c",
+    "$EAT_DIR/src/core/receiver.c",
+    "$EAT_DIR/src/core/sender.c",
+    "$EAT_DIR/src/core/worker.c",
+    "$EAT_DIR/src/core/congestion_control/rtt.c",
+    "$EAT_DIR/src/core/congestion_control/loss_detector.c",
+    "$EAT_DIR/src/core/congestion_control/congestion_sender.c",
+    "$EAT_DIR/src/core/congestion_control/bbr_sender/bandwidth_sampler.c",
+    "$EAT_DIR/src/core/congestion_control/bbr_sender/bbr_sender.c",
+    "$EAT_DIR/src/core/congestion_control/bbr_sender/windowed_filter.c",
+    "$EAT_DIR/src/core/congestion_control/cubic_sender/cubic_sender.c",
+    "$EAT_DIR/src/core/generic/crypto.c",
+    "$EAT_DIR/src/core/generic/frame.c",
+    "$EAT_DIR/src/core/generic/generic_proto.c",
+    "$EAT_DIR/src/core/generic/mtu_discover.c",
+    "$EAT_DIR/src/core/generic/packet_packer.c",
+    "$EAT_DIR/src/core/generic/packet_received_manager.c",
+    "$EAT_DIR/src/core/generic/packet_sent_manager.c",
+    "$EAT_DIR/src/core/generic/packet_unpacker.c",
+    "$EAT_DIR/src/core/generic/transport_parameters.c",
+    "$EAT_DIR/src/core/stream/stream.c",
+    "$EAT_DIR/src/core/stream/stream_data_queue.c",
+    "$EAT_DIR/src/core/stream/stream_id_manager.c",
+    "$EAT_DIR/src/core/stream/stream_receive_buffer.c",
+    "$EAT_DIR/src/core/stream/stream_send_buffer.c",
+    "$EAT_DIR/src/io_framework/io_ops.c",
+    "$EAT_DIR/src/io_framework/huio_ops/epoll/huio_epoll_ops.c",
+    # huio epoll datapath sources
+    "$EAT_DIR/src/io_framework/huio/common/huio_log.c",
+    "$EAT_DIR/src/io_framework/huio/common/huio_parsejson.c",
+    "$EAT_DIR/src/io_framework/huio/common/huio_platform_posix.c",
+    "$EAT_DIR/src/io_framework/huio/datapath/epoll/huio_check_gso_support.c",
+    "$EAT_DIR/src/io_framework/huio/datapath/epoll/huio_datapath_config_epoll.c",
+    "$EAT_DIR/src/io_framework/huio/datapath/epoll/huio_datapath_epoll.c",
+    "$EAT_DIR/src/io_framework/huio/datapath/epoll/huio_scheduler_worker.c",
+  ]
+}
+
+quic_include_dirs = [
+  "$RCP_DIR/interfaces/kits/c",
+  ".",
+  "$RCP_DIR/frameworks/c/rcp/common",
+  "$RCP_DIR/frameworks/native/rcp/include",
+  "$RCP_DIR/interfaces/innerkits/include",
+  "$RCP_DIR/utils/include",
+  # EAT public and source headers
+  "$EAT_DIR/include",
+  "$EAT_DIR/src/common",
+  "$EAT_DIR/src/platform",
+  "$EAT_DIR/src/platform/posix",
+  "$EAT_DIR/src/core",
+  "$EAT_DIR/src/core/congestion_control",
+  "$EAT_DIR/src/core/congestion_control/bbr_sender",
+  "$EAT_DIR/src/core/congestion_control/cubic_sender",
+  "$EAT_DIR/src/core/generic",
+  "$EAT_DIR/src/core/stream",
+  "$EAT_DIR/src/io_framework",
+  "$EAT_DIR/src/io_framework/huio/common",
+  "$EAT_DIR/src/io_framework/huio/include",
+  "$EAT_DIR/src/io_framework/huio/datapath/epoll",
+  "$EAT_DIR/src/io_framework/huio_ops",
+  "$EAT_DIR/src/io_framework/huio_ops/epoll",
+]
+
+quic_external_deps = [
+  "c_utils:utils",
+  "hilog:libhilog",
+  "netmanager_base:net_conn_manager_if",
+  "netmanager_base:net_security_config_if",
+  "bounds_checking_function:libsec_shared",
+  "cJSON:cjson_static",
+]
+# Combined BoringSSL so (crypto+ssl). Split libssl_shared still looks up
+# CRYPTO_* globally and can bind to libcrypto_openssl in the same process.
+quic_external_deps += [ "boringssl:boringssl" ]
+
+quic_defines = [
+  "USE_NETMANAGER_PROXY",
+  "_GNU_SOURCE=1",
+]
+
+ohos_shared_library("rcp_quic") {
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+  sources = quic_sources + eat_sources
+  output_extension = "so"
+  include_dirs = quic_include_dirs
+  external_deps = quic_external_deps
+  defines = quic_defines
+  cflags = [
+    "-fno-strict-aliasing",
+    "-fstack-protector-strong",
+  ]
+  ldflags = [ "-Wl,-Bsymbolic" ]
+  version_script = "rcp_quic.map"
+  subsystem_name = "communication"
+  part_name = "remote_communication"
+  relative_install_dir = "ndk"
+}
