@@ -32,7 +32,8 @@ extern "C" {
 #define RCP_API_RESULT_SUCCESS 0
 #define RCP_API_RESULT_FAILED 1
 
-void RcpTraceApiEvent(int result, int errCode, int64_t startTime, const std::optional<ExtendResponseInfo> &info);
+void RcpTraceApiEvent(int result, int errCode, int64_t startTime, const std::optional<ExtendResponseInfo> &info,
+                      const std::optional<std::string> &apiName = std::nullopt);
 
 #ifdef __cplusplus
 }

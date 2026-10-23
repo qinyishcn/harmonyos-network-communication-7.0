@@ -192,6 +192,7 @@ public:
 
 #ifndef NODE_RCP
     void HandleResponseWithCellular(CellularNetconnCallback::CallbackWithCellular callback);
+    int32_t HandleResponseWithBatterCellular(CellularNetconnCallback::CallbackWithCellular callback);
 #endif
 private:
     void ClearRecorderAndProvider();

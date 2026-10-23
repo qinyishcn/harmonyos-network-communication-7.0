@@ -503,7 +503,12 @@ void EpollMultiDriver::CheckMultiInfo()
                 info.sock = static_cast<int>(sockfd);
                 info.lastEpollAction = action;
 
-                auto transferRequest = ongoingRequests_[easyHandle];
+                auto it = ongoingRequests_.find(easyHandle);
+                if (it == ongoingRequests_.end()) {
+                    RCP_LOGE("Logic error. Unknown easyHandle");
+                    return;
+                }
+                auto transferRequest = it->second;
                 if (transferRequest->easyHandle != easyHandle) {
                     RCP_LOGE("Logic error. Unknown request was attached to multi");
                     return;

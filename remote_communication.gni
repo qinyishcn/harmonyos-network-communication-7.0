@@ -14,9 +14,24 @@
 # args of module
 SUBSYSTEM_DIR = "//foundation/communication/remote_communication"
 RCP_DIR = "$SUBSYSTEM_DIR/rcp"
-BINARY_DIR = "$SUBSYSTEM_DIR/binary_deliver"
+URPC_DIR = "$SUBSYSTEM_DIR/urpc"
 
 
 declare_args() {
-  network_communication_http_boringssl = false
+  # Use third_party/boringssl instead of openssl for RCP/URPC/QUIC.
+  remote_communication_http_boringssl = true
+  network_communication_openhitls = false
+}
+
+# OpenHarmony third_party/boringssl inner kits.
+boringssl_external_deps = [
+  "boringssl:libcrypto_shared",
+  "boringssl:libssl_shared",
+]
+
+if (defined(global_parts_info.thirdparty_openhitls) &&
+  global_parts_info.thirdparty_openhitls) {
+  network_communication_openhitls = true
+} else {
+  network_communication_openhitls = false
 }

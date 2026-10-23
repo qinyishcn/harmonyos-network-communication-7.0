@@ -29,12 +29,31 @@ namespace OHOS::NetStackExt::Rcp {
 static int64_t g_processorId = -1;
 static std::mutex g_processorMutex;
 
-static void WriteEndEvent(const std::string &transId, const int result, const int errCode, int64_t startTime,
-                          const std::optional<ExtendResponseInfo> &info)
+struct KeyInfo {
+    std::string transId;
+    int result;
+    int errCode;
+    int64_t startTime;
+    std::optional<std::string> apiName;
+};
+
+static void WriteEndEvent(const KeyInfo &keyInfo, const std::optional<ExtendResponseInfo> &info)
 {
+    const std::string &transId = keyInfo.transId;
+    const int result = keyInfo.result;
+    const int errCode = keyInfo.errCode;
+    const int64_t startTime = keyInfo.startTime;
+
+    std::string finalApiName;
+    if (keyInfo.apiName.has_value()) {
+        finalApiName = keyInfo.apiName.value();
+    } else {
+        finalApiName = RCP_APINAME_FETCH;
+    }
+
     Event event("api_diagnostic", "api_exec_end", OHOS::HiviewDFX::HiAppEvent::BEHAVIOR);
     event.AddParam("trans_id", transId);
-    event.AddParam("api_name", std::string(RCP_APINAME_FETCH));
+    event.AddParam("api_name", finalApiName);
     event.AddParam("sdk_name", std::string(RCP_SDK_NAME));
     event.AddParam("begin_time", startTime);
     event.AddParam("end_time", static_cast<int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -85,7 +104,8 @@ static int64_t AddProcessor()
     return AppEventProcessorMgr::AddProcessor(config);
 }
 
-void RcpTraceApiEvent(int result, int errCode, int64_t startTime, const std::optional<ExtendResponseInfo> &info)
+void RcpTraceApiEvent(int result, int errCode, int64_t startTime, const std::optional<ExtendResponseInfo> &info,
+                      const std::optional<std::string> &apiName)
 {
     {
         std::lock_guard<std::mutex> lock(g_processorMutex);
@@ -97,6 +117,12 @@ void RcpTraceApiEvent(int result, int errCode, int64_t startTime, const std::opt
         }
     }
     std::string transId = std::string("transId_") + std::to_string(std::rand());
-    WriteEndEvent(transId, result, errCode, startTime, info);
+    KeyInfo keyInfo;
+    keyInfo.transId = transId;
+    keyInfo.result = result;
+    keyInfo.errCode = errCode;
+    keyInfo.startTime = startTime;
+    keyInfo.apiName = apiName;
+    WriteEndEvent(keyInfo, info);
 }
 }

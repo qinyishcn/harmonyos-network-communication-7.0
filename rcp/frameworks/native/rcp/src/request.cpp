@@ -54,6 +54,16 @@ void Request::SetConfiguration(const Configuration &configuration)
     configuration_ = configuration;
 }
 
+void Request::SetConnectOnly(bool connectOnly)
+{
+    connectOnly_ = connectOnly;
+}
+
+bool Request::IsConnectOnly() const
+{
+    return connectOnly_;
+}
+
 std::string Request::GetId() const
 {
     return id_;
@@ -120,6 +130,10 @@ void Request::SetCookiesIdentifier(std::string &&identifier) {
     cookieRepoIdentifier_ = identifier;
 }
 
+void Request::SetSessionPathPreference(PathPreference &&pathPreference)
+{
+    configuration_.transferConfiguration.sessionPathPreference = pathPreference;
+}
 std::string &Request::GetCookieRepoIdent() {
     return cookieRepoIdentifier_;
 }

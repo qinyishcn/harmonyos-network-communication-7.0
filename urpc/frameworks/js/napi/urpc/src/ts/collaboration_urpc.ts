@@ -13,59 +13,124 @@
  * limitations under the License.
  */
 
-const ERROR_CODES = {
-  PARAMETER_ERROR: 401,
-  STUB_NOT_FOUND: 10079100999n,
-  STUB_NOT_FOUND_CANCEL: 1007910099n
-} as const;
+declare function requireInternal(s: string): object;
 
-class BusinessError extends Error {
-  code: number | bigint;
+export namespace urpc {
+    type FlowbufType =
+        'UINT8' | 'UINT16' | 'UINT32' | 'UINT64' |
+        'INT8' | 'INT16' | 'INT32' | 'INT64' |
+        'BOOL' | 'FLOAT' | 'DOUBLE' | 'STRING' | 'BYTES' | 'MESSAGE' |
+        'REPEATED_UINT8' | 'REPEATED_UINT16' | 'REPEATED_UINT32' | 'REPEATED_UINT64' |
+        'REPEATED_INT8' | 'REPEATED_INT16' | 'REPEATED_INT32' | 'REPEATED_INT64' |
+        'REPEATED_BOOL' | 'REPEATED_FLOAT' | 'REPEATED_DOUBLE' |
+        'REPEATED_STRING' | 'REPEATED_BYTES' | 'REPEATED_MESSAGE' |
+        'ARRAY_UINT8' | 'ARRAY_UINT16' | 'ARRAY_UINT32' | 'ARRAY_UINT64' |
+        'ARRAY_INT8' | 'ARRAY_INT16' | 'ARRAY_INT32' | 'ARRAY_INT64' |
+        'ARRAY_BOOL' | 'ARRAY_FLOAT' | 'ARRAY_DOUBLE';
 
-  constructor(code: number | bigint, message: string) {
-    super(message);
-    this.code = code;
-    this.name = 'BusinessError';
-  }
+    export interface FlowbufElement<T> {
+        type: FlowbufType;
+        value: T;
+        name : string;
+    }
+
+    export interface FlowbufArrayElement<T> {
+        type: FlowbufType;
+        value: T[];
+        length: number;
+    }
+
+    export type UrpcMode = 'client';
+
+    export type UrpcProtocol = 'eat';
+
+    export interface IpAndPort {
+        ip: string;
+        port: number;
+    }
+
+    export interface UrpcPromise {
+        promise: Promise<object>;
+        callingId: number;
+    }
+
+    export interface UrpcConnectConfiguration {
+        node: IpAndPort;
+        protocol?: UrpcProtocol;
+        multiPath?: boolean;
+        flags?: number;
+        host?: string;
+        /** CA path; TLS is on when set and file is readable, otherwise plain TCP. */
+        caPath?: string;
+    }
+
+    export interface UrpcInitConfiguration {
+        mode?: UrpcMode;
+        connect: UrpcConnectConfiguration;
+        timeout: number;
+    }
+
+    export interface CallingOption {
+        priority: number;
+    }
+
+    interface NativeUrpc {
+        hasPermission(): string;
+        registerConstructor(classConstructor: any, className: string): void;
+        stubCreate(config: UrpcInitConfiguration, funcList: string[]): Promise<UrpcStub>;
+        call(stubId: number, funcName: string, request: object, returnValue: object, config?: CallingOption): UrpcPromise;
+        destroy(stubId: number): void;
+        cancel(stubId: number, callingIds: number[]): void;
+    }
+
+    const nativeUrpc = <NativeUrpc>requireInternal('collaboration.urpc');
+
+    export class UrpcStub {
+        readonly id: number;
+
+        constructor(id: number) {
+            this.id = id;
+        }
+
+        call(funcName: string, request: object, returnValue: object, config?: CallingOption): UrpcPromise {
+            if (!nativeUrpc.hasPermission()) {
+                throw permissionDeniedError;
+            }
+            return nativeUrpc.call(this.id, funcName, request, returnValue, config);
+        }
+
+        cancel(callingId?: number | number[]) {
+            if (!nativeUrpc.hasPermission()) {
+                throw permissionDeniedError;
+            }
+            let callingIds: number[];
+            if (typeof callingId != 'undefined') {
+                callingIds = typeof callingId == 'number' ? [callingId] : callingId;
+                if (callingIds.length == 0) {
+                    return;
+                }
+            } else {
+                callingIds = [];
+            }
+            nativeUrpc.cancel(this.id, callingIds);
+        }
+
+        destroy() {
+            if (!nativeUrpc.hasPermission()) {
+                throw permissionDeniedError;
+            }
+            nativeUrpc.destroy(this.id);
+        }
+    }
+    const permissionDeniedErrorCode = 201;
+    const permissionDeniedError = { code: permissionDeniedErrorCode, data: 'Permission Denied' };
+    export function urpcStubCreate(config: UrpcInitConfiguration, funcList: string | string[]): Promise<UrpcStub> {
+        if (!nativeUrpc.hasPermission()) {
+            throw permissionDeniedError;
+        }
+        let funcs = typeof funcList == 'string' ? [funcList] : funcList;
+        return nativeUrpc.stubCreate(config, funcs);
+    }
+
+    nativeUrpc.registerConstructor(UrpcStub, UrpcStub.name);
 }
-
-class UrpcStub {
-  readonly id: number;
-
-  constructor(id: number = -1) {
-    console.log('======= TS UrpcStubConstructor =======');
-    this.id = id;
-  }
-
-  call(): { promise: Promise<any>; callingId: number } {
-    console.log('======= TS UrpcStubCall =======');
-    throw new BusinessError(ERROR_CODES.STUB_NOT_FOUND, 'Urpc stub not found.');
-  }
-
-  cancel(): void {
-    console.log('======= TS UrpcStubCancel =======');
-    throw new BusinessError(ERROR_CODES.STUB_NOT_FOUND_CANCEL, 'Urpc stub not found.');
-  }
-
-  destroy(): void {
-    console.log('======= TS UrpcStubDestroy =======');
-    throw new BusinessError(ERROR_CODES.STUB_NOT_FOUND, 'Urpc stub not found.');
-  }
-}
-
-function urpcStubCreate(): UrpcStub {
-  console.log('======= TS UrpcStubCreate =======');
-  throw new BusinessError(ERROR_CODES.PARAMETER_ERROR, 'Parameter error.');
-}
-
-export {
-  UrpcStub,
-  urpcStubCreate,
-  BusinessError
-};
-
-export default {
-  UrpcStub,
-  urpcStubCreate,
-  BusinessError
-};

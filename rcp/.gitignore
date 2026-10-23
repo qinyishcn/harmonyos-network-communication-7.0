@@ -2,6 +2,7 @@ node_modules/
 build/
 .cache/
 core
+!frameworks/c/quic/eat/src/core/
 coverage/
 frameworks/js/napi/rcp/src/ts/rcp.js
 tests/resources/scenario_files/tmp

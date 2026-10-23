@@ -46,10 +46,12 @@ typedef struct Rcp_Headers {
 
 typedef struct Rcp_Form {
     Rcp_HashMap *fields;
+    Rcp_FormOrder order;
 } Rcp_Form;
 
 typedef struct Rcp_MultipartForm {
     Rcp_HashMap *fields;
+    Rcp_FormOrder order;
 } Rcp_MultipartForm;
 
 typedef struct Rcp_RequestCookies {
@@ -68,6 +70,8 @@ typedef struct Rcp_Session {
 typedef struct Rcp_RequestPrivate {
     Rcp_OnBinaryReceiveCallback onBinaryReceiveCallback;
     Rcp_OnStatusCodeReceiveCallback onStatusCodeReceiveCallback;
+    bool connectOnly;
+    Rcp_OnGetDataCallback getDataCallback;
 } Rcp_RequestPrivate;
 
 typedef struct Rcp_RequestHandler {

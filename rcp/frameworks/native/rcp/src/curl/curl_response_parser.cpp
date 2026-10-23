@@ -101,6 +101,33 @@ void CurlResponseParser::ReportNetworkQuality(const std::shared_ptr<Response> &r
     }
 }
 
+void CurlResponseParser::SanitizeConnectOnlyResponse(const std::shared_ptr<Response> &response)
+{
+    if (!response || !response->GetRequest() || !response->GetRequest()->IsConnectOnly()) {
+        return;
+    }
+    response->statusCode_ = StatusCode::NONE;
+    response->body_.data.clear();
+    response->rawHeader_.clear();
+    response->headers_ = std::make_shared<Headers>();
+    response->cookies_.clear();
+    response->reasonPhrase_.clear();
+}
+
+static void ZeroConnectOnlyTransferTimes(const std::shared_ptr<Response> &response, TimeInfo &timeInfo)
+{
+    if (!response || !response->GetRequest() || !response->GetRequest()->IsConnectOnly()) {
+        return;
+    }
+    timeInfo.preTransferTime = 0;
+    timeInfo.startTransferTime = 0;
+    timeInfo.redirectTime = 0;
+    auto url = response->GetRequest()->GetUrl();
+    if (timeInfo.tlsHandshakeTime == 0 && timeInfo.connectTime != 0 && url.find("https:") == 0) {
+        timeInfo.tlsHandshakeTime = timeInfo.connectTime;
+    }
+}
+
 void CurlResponseParser::InitializeTimeInfo(const std::shared_ptr<Response> &response, CURL *curl)
 {
     if (curl == nullptr) {
@@ -108,6 +135,7 @@ void CurlResponseParser::InitializeTimeInfo(const std::shared_ptr<Response> &res
     }
     TimeInfo timeInfo{};
     GetTimeInfoFromCurl(curl, timeInfo);
+    ZeroConnectOnlyTransferTimes(response, timeInfo);
     if (response->request_ && (response->request_->configuration_.tracingConfiguration.collectTimeInfo ||
                                response->request_->configuration_.tracingConfiguration.httpEventsHandler.onTimeInfo)) {
         if (!response->timeInfo_.has_value()) {
@@ -144,10 +172,23 @@ uint32_t CurlResponseParser::Parse(const std::shared_ptr<Response> &response, st
     }
     TimeInfo timeInfo{};
     auto timeInfoCode = GetTimeInfoFromCurl(curl, timeInfo);
+    ZeroConnectOnlyTransferTimes(response, timeInfo);
     GetExtendInfoFromCurl(curl, response->rcpExtendResponseInfo_);
     response->headers_ = Headers::ParseFromString(response->rawHeader_);
+    SanitizeConnectOnlyResponse(response);
     AddContentLengthExtInfo(response);
     DumpPerformTime(response, timeInfo, GetSizeFromCurl(response, curl));
+
+    if (response->request_ && response->request_->IsConnectOnly()) {
+        if (response->request_->configuration_.tracingConfiguration.collectTimeInfo ||
+            response->request_->configuration_.tracingConfiguration.httpEventsHandler.onTimeInfo) {
+            response->timeInfo_ = timeInfo;
+        }
+        RCP_LOGI("connect-only parse id=%{public}s dns=%{public}.0f connect=%{public}.0f tls=%{public}.0f total=%{public}.0f",
+                 response->request_->GetId().c_str(), timeInfo.nameLookUpTime, timeInfo.connectTime,
+                 timeInfo.tlsHandshakeTime, timeInfo.totalTime);
+        return static_cast<uint32_t>(CURLE_OK);
+    }
 
     if (response->request_ && (response->request_->configuration_.tracingConfiguration.collectTimeInfo ||
                                response->request_->configuration_.tracingConfiguration.httpEventsHandler.onTimeInfo)) {
@@ -168,9 +209,14 @@ uint32_t CurlResponseParser::Parse(const std::shared_ptr<Response> &response, st
             continue;
         }
         for (const auto &value : it->second) {
-            if (!value.empty()) {
-                response->cookies_.emplace_back(ResponseCookies::ParseFromString(value));
+            if (value.empty()) {
+                continue;
             }
+            auto cookie = ResponseCookies::ParseFromString(value);
+            if (cookie.name.empty()) {
+                continue;
+            }
+            response->cookies_.emplace_back(cookie);
         }
     }
     SendNetworkProfiler(response, timeInfo);
@@ -202,22 +248,20 @@ uint32_t CurlResponseParser::Parse(const std::shared_ptr<Response> &response, st
  * */
 uint32_t CurlResponseParser::GetTimeInfoFromCurl(CURL *curl, TimeInfo &timeInfo)
 {
-    curl_off_t totalTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_TOTAL_TIME_T, totalTime, timeInfo);
-    curl_off_t nameLookUpTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_NAMELOOKUP_TIME_T, nameLookUpTime, timeInfo);
-    curl_off_t connectTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_CONNECT_TIME_T, connectTime, timeInfo);
-    curl_off_t preTransferTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_PRETRANSFER_TIME_T, preTransferTime, timeInfo);
-    curl_off_t fileTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_FILETIME_T, fileTime, timeInfo);
-    curl_off_t startTransferTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_STARTTRANSFER_TIME_T, startTransferTime, timeInfo);
-    curl_off_t redirectTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_REDIRECT_TIME_T, redirectTime, timeInfo);
-    curl_off_t tlsHandshakeTime = 0;
-    CURL_GET_TIME_INFO(curl, CURLINFO_APPCONNECT_TIME_T, tlsHandshakeTime, timeInfo);
+    auto takeTime = [curl](CURLINFO info, double &field) {
+        curl_off_t value = 0;
+        if (curl_easy_getinfo(curl, info, &value) == CURLE_OK) {
+            field = static_cast<double>(value);
+        }
+    };
+    takeTime(CURLINFO_TOTAL_TIME_T, timeInfo.totalTime);
+    takeTime(CURLINFO_NAMELOOKUP_TIME_T, timeInfo.nameLookUpTime);
+    takeTime(CURLINFO_CONNECT_TIME_T, timeInfo.connectTime);
+    takeTime(CURLINFO_PRETRANSFER_TIME_T, timeInfo.preTransferTime);
+    takeTime(CURLINFO_FILETIME_T, timeInfo.fileTime);
+    takeTime(CURLINFO_STARTTRANSFER_TIME_T, timeInfo.startTransferTime);
+    takeTime(CURLINFO_REDIRECT_TIME_T, timeInfo.redirectTime);
+    takeTime(CURLINFO_APPCONNECT_TIME_T, timeInfo.tlsHandshakeTime);
     return static_cast<uint32_t>(CURLE_OK);
 }
 
@@ -422,9 +466,18 @@ void CurlResponseParser::GetTlsInfoFromCurl(CURL *curl, ExtendResponseInfo &exte
 uint32_t CurlResponseParser::GetDataFromCurl(const std::shared_ptr<Response> &response, CURL *curl)
 {
     char *effectiveUrl = nullptr;
-    CURL_GET_INFO(curl, CURLINFO_EFFECTIVE_URL, &effectiveUrl);
+    curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &effectiveUrl);
     if (effectiveUrl) {
         response->effectiveUrl_.append(effectiveUrl);
+    }
+    if (response->GetRequest() && response->GetRequest()->IsConnectOnly()) {
+        response->statusCode_ = StatusCode::NONE;
+        char *ip = nullptr;
+        curl_easy_getinfo(curl, CURLINFO_PRIMARY_IP, &ip);
+        if (ip) {
+            response->ip_.append(ip);
+        }
+        return static_cast<uint32_t>(CURLE_OK);
     }
     auto statusCode = static_cast<long>(StatusCode::NONE);
     CURL_GET_INFO(curl, CURLINFO_RESPONSE_CODE, &statusCode);
@@ -497,6 +550,7 @@ void CurlResponseParser::DumpErrorInfo(CURLcode resultCode, CURL *handle, const 
     resp->rcpExtendResponseInfo_->errorCode = static_cast<int>(resultCode);
     TimeInfo timeInfo{};
     auto timeInfoCode = GetTimeInfoFromCurl(handle, timeInfo);
+    ZeroConnectOnlyTransferTimes(resp, timeInfo);
     if (resp->request_ && (resp->request_->configuration_.tracingConfiguration.collectTimeInfo ||
                            resp->request_->configuration_.tracingConfiguration.httpEventsHandler.onTimeInfo)) {
         resp->timeInfo_.emplace(timeInfo);
@@ -508,6 +562,7 @@ void CurlResponseParser::DumpErrorInfo(CURLcode resultCode, CURL *handle, const 
     }
     AddTimeInfo(timeInfo, resp);
     resp->headers_ = Headers::ParseFromString(resp->rawHeader_);
+    SanitizeConnectOnlyResponse(resp);
     AddContentLengthExtInfo(resp);
 
     RCP_LOGE("id=%{public}s, httpVer:%{public}s, errCode:%{public}u, %{public}s", taskId.c_str(),

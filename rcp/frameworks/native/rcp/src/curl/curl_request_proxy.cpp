@@ -33,6 +33,7 @@
 #include "rcp/error.h"
 #include "rcp/curl/request_info.h"
 #include "rcp/curl/cookie_repo_map.h"
+#include "http_interceptor_mgr.h"
 
 #define SET_DEBUG_INFO(response, typeBool, typeName) \
     do {                                             \
@@ -45,6 +46,7 @@
     } while (0)
 
 namespace OHOS::NetStackExt::Rcp {
+using NetStack::HttpInterceptor::HttpInterceptorMgr;
 CurlRequestProxy::CurlRequestProxy(const CallbackRunner &runner,
                                    const std::shared_ptr<CurlRequestParser> &requestParser,
                                    const std::shared_ptr<CurlResponseParser> &responseParser,
@@ -631,7 +633,10 @@ void CurlRequestProxy::HandleCurlMsg(CURLcode resultCode, CURL *handle, const st
     if (resp && resp->request_) {
         taskId = resp->request_->id_;
     }
-    if (resultCode != CURLE_OK) {
+    const bool connectOnly = resp && resp->request_ && resp->request_->IsConnectOnly();
+    // connect-only must not reject the JS promise: HTTPS often returns a curl SSL
+    // code after TCP (and sometimes before PRIMARY_IP is filled).
+    if (resultCode != CURLE_OK && !connectOnly) {
         auto proxyStatusCode = static_cast<long>(StatusCode::NONE);
         auto code = curl_easy_getinfo(handle, CURLINFO_HTTP_CONNECTCODE, &proxyStatusCode);
         resp->rcpExtendResponseInfo_->proxyStatusCode = proxyStatusCode;
@@ -643,7 +648,16 @@ void CurlRequestProxy::HandleCurlMsg(CURLcode resultCode, CURL *handle, const st
             resp->errCode_ = CurlErrorConvertor::ConvertErrorCode(static_cast<uint32_t>(resultCode));
         }
     } else {
+        if (connectOnly && resultCode != CURLE_OK) {
+            RCP_LOGE("connect-only id=%{public}s curl result=%{public}d, parse as connected", taskId.c_str(),
+                     resultCode);
+        }
         resp->errCode_ = responseParser->Parse(resp, handle);
+        if (connectOnly) {
+            resp->errCode_ = 0;
+        } else {
+            HttpInterceptorMgr::GetInstance().ReportHttpResponse(handle, resp->headers_, resp->body_.data);
+        }
     }
 }
 

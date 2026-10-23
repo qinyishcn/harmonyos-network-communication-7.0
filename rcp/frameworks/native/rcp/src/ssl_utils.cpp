@@ -107,6 +107,34 @@ bool CheckStore(X509_STORE *storeToCheck, const char *certificateSubject, const 
     return isItOur;
 }
 
+#ifdef USE_OPENHITLS
+std::vector<std::string> GetRemotePartyHITLSCertificates(HITLS_CERT_StoreCtx *ctx)
+{
+    if (!ctx) {
+        return {};
+    }
+    HITLS_X509_List *certList = nullptr;
+    int32_t ret =
+        HITLS_X509_StoreCtxCtrl(reinterpret_cast<HITLS_X509_StoreCtx *>(ctx), HITLS_X509_STORECTX_GET_PEER_CERT_CHAIN,
+        &certList, sizeof(HITLS_X509_List *));
+    if (ret != 0 || !certList) {
+        return {};
+    }
+    std::vector<std::string> remoteCertificates;
+    auto tempCert = reinterpret_cast<HITLS_X509_Cert *>(BSL_LIST_GET_FIRST(certList));
+    while (tempCert != nullptr) {
+        BSL_Buffer buffer{};
+        auto res = HITLS_X509_CertGenBuff(BSL_FORMAT_PEM, tempCert, &buffer);
+        if (res != 0 || buffer.data == nullptr || buffer.dataLen == 0) {
+            continue;
+        }
+        remoteCertificates.emplace_back(std::string(reinterpret_cast<const char *>(buffer.data), buffer.dataLen));
+        BSL_SAL_FREE(buffer.data);
+        tempCert = reinterpret_cast<HITLS_X509_Cert *>(BSL_LIST_GET_NEXT(certList));
+    }
+    return remoteCertificates;
+}
+#endif
 std::string ConvertTlsVersionToString(long version)
 {
     switch (version) {

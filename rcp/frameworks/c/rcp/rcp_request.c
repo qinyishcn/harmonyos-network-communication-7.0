@@ -217,3 +217,27 @@ uint32_t HMS_Rcp_SetRequestOnStatusCodeReceiveCallback(Rcp_Request *request,
     }
     return RCP_CODE_SUCCESS;
 }
+
+uint32_t HMS_Rcp_SetRequestConnectOnly(Rcp_Request *request, bool connectOnly)
+{
+    if (request == NULL || request->requestPrivate == NULL) {
+        return RCP_CODE_PARAM_ERR;
+    }
+    Rcp_RequestPrivate *requestPrivate = (Rcp_RequestPrivate *)request->requestPrivate;
+    requestPrivate->connectOnly = connectOnly;
+    return RCP_CODE_SUCCESS;
+}
+
+uint32_t HMS_Rcp_SetRequestGetDataCallback(Rcp_Request *request, Rcp_OnGetDataCallback getDataCallback)
+{
+    if (request == NULL || request->requestPrivate == NULL) {
+        return RCP_CODE_PARAM_ERR;
+    }
+
+    if (getDataCallback.callback != NULL) {
+        Rcp_RequestPrivate *requestPrivate = (Rcp_RequestPrivate *)request->requestPrivate;
+        requestPrivate->getDataCallback.callback = getDataCallback.callback;
+        requestPrivate->getDataCallback.userObject = getDataCallback.userObject;
+    }
+    return RCP_CODE_SUCCESS;
+}

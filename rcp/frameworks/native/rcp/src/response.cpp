@@ -46,6 +46,7 @@ Response::Response(std::shared_ptr<Request> request) : request_(std::move(reques
         rcpExtendResponseInfo_->cfgTransferMs = request_->configuration_.transferConfiguration.timeout.transferMs;
         progressReporter_ = std::make_unique<ProgressReporter>(
             request_->configuration_.tracingConfiguration.httpEventsHandler, request_->method_, request_->content_);
+        rcpExtendResponseInfo_.SetPlain(request_->configuration_.tracingConfiguration.plaintextInException);
     } else {
         progressReporter_ = std::make_unique<ProgressReporter>();
     }
@@ -230,9 +231,9 @@ void ExtResInfoParser::AddDnsErrorInfo(ExtendResponseInfo &extResInfo)
     if (extResInfo->dnsSendErr) {
         SetErrorInfo("dnsSendE", std::to_string(extResInfo->dnsSendErr));
     }
-    auto tryConnectDnsServersStr = CommonUtils::CombineStrings(extResInfo->tryConnectDnsServers, ",");
+    auto tryConnectDnsServersStr = CommonUtils::CombineStringsAnonymous(extResInfo->tryConnectDnsServers, ",", plain_);
     auto connectedDnsServersStr = CommonUtils::CombineStrings(extResInfo->connectedDnsServers, ",");
-    auto receivedDnsServersStr = CommonUtils::CombineStrings(extResInfo->receivedDnsServers, ",");
+    auto receivedDnsServersStr = CommonUtils::CombineStringsAnonymous(extResInfo->receivedDnsServers, ",", plain_);
     if (!tryConnectDnsServersStr.empty()) {
         SetErrorInfo("tryDns", tryConnectDnsServersStr);
     }
@@ -256,13 +257,13 @@ void ExtResInfoParser::AddSpeedAndSizeInfo(ExtendResponseInfo &extResInfo)
 void ExtResInfoParser::AddSrcAndDstInfo(ExtendResponseInfo &extResInfo)
 {
     if (!extResInfo->srcAddr.empty()) {
-        SetErrorInfo("srcAddr", extResInfo->srcAddr);
+        SetErrorInfo("srcAddr", CommonUtils::ToAnonymousIp(extResInfo->srcAddr, plain_));
     }
     if (extResInfo->srcPort) {
         SetErrorInfo("srcPort", std::to_string(extResInfo->srcPort));
     }
     if (!extResInfo->dstAddr.empty()) {
-        SetErrorInfo("dstAddr", extResInfo->dstAddr);
+        SetErrorInfo("dstAddr", CommonUtils::ToAnonymousIp(extResInfo->dstAddr, plain_));
     }
     if (extResInfo->dstPort) {
         SetErrorInfo("dstPort", std::to_string(extResInfo->dstPort));
@@ -344,7 +345,7 @@ void ExtResInfoParser::AddTcpConnInfo(ExtendResponseInfo &extResInfo)
     }
     SetErrorInfo("tryConnV4", std::to_string(extResInfo->tryConnectIpv4));
     SetErrorInfo("tryConnV6", std::to_string(extResInfo->tryConnectIpv6));
-    SetErrorInfo("tryConnIp", CommonUtils::CombineStrings(extResInfo->tryConnectIp, "|"));
+    SetErrorInfo("tryConnIp", CommonUtils::CombineStringsAnonymous(extResInfo->tryConnectIp, "|", plain_));
     SetErrorInfo("tryConnPort", CommonUtils::CombineStrings(extResInfo->tryConnectPort, "|"));
 }
 
@@ -497,12 +498,16 @@ void ExtResInfoParser::AddBasicInfo(ExtendResponseInfo &extResInfo)
         SetErrorInfo("dnsRuleValidate", CommonUtils::CombineStrings(extResInfo->dnsRuleValidate, "|"));
     }
     SetErrorInfo("dnsFromNetsys", std::to_string(extResInfo->isDnsFromNetsysCache));
+    SetErrorInfo("securityLayerType", extResInfo->securityLayerType);
+    if (!extResInfo->certificateDecompress.empty()) {
+        SetErrorInfo("certificateDecompress", extResInfo->certificateDecompress);
+    }
 }
 
 void ExtResInfoParser::AddPeerInfo(ExtendResponseInfo &extResInfo)
 {
     if (!extResInfo->peer.empty()) {
-        SetErrorInfo("peer", extResInfo->peer);
+        SetErrorInfo("peer", CommonUtils::ToAnonymousIp(extResInfo->peer, plain_));
     }
 }
 
@@ -550,6 +555,29 @@ std::string ExtendResponseInfo::ToString()
     ExtResInfoInnerParser parser{eResInfo};
     parser.TraverseErrInfo(*this, info_->errorCode);
     return eResInfo;
+}
+void ExtendResponseInfo::SetPlain(bool plain)
+{
+    plain_ = plain;
+}
+bool ExtendResponseInfo::IsPlain() const
+{
+    return plain_;
+}
+void ExtendResponseInfo::ToAnonymous()
+{
+    info_->peer = CommonUtils::ToAnonymousIp(info_->peer, plain_);
+    info_->srcAddr = CommonUtils::ToAnonymousIp(info_->srcAddr, plain_);
+    info_->dstAddr = CommonUtils::ToAnonymousIp(info_->dstAddr, plain_);
+    for (auto &ip : info_->tryConnectDnsServers) {
+        ip = CommonUtils::ToAnonymousIp(ip, plain_);
+    }
+    for (auto &ip : info_->receivedDnsServers) {
+        ip = CommonUtils::ToAnonymousIp(ip, plain_);
+    }
+    for (auto &ip : info_->tryConnectIp) {
+        ip = CommonUtils::ToAnonymousIp(ip, plain_);
+    }
 }
 
 std::string ExtendResponseInfo::ToJsonString()
@@ -604,6 +632,7 @@ void Response::Callback(const std::shared_ptr<Response> &response, uint32_t errC
     }
 
     auto callback = response->responseCallback_;
+    response->rcpExtendResponseInfo_.ToAnonymous();
     if (errCode != 0) {
         callback(response, errCode);
     } else if (response->errCode_ != 0) {
@@ -657,6 +686,30 @@ void Response::HandleResponseWithCellular(CellularNetconnCallback::CallbackWithC
             return;
         }
     }
+}
+int32_t Response::HandleResponseWithBatterCellular(CellularNetconnCallback::CallbackWithCellular callback)
+{
+    using namespace NetManagerStandard;
+    if (netconnCallback_ == nullptr) {
+        netconnCallback_ = new (std::nothrow) CellularNetconnCallback(callback);
+    }
+    if (netconnCallback_ == nullptr) {
+        RCP_LOGE("HandleResponseWithBatterCellular Net connect callback is null, return Error::Internal");
+        return Error::Internal;
+    }
+    sptr<NetSpecifier> specifier = new (std::nothrow) NetSpecifier();
+    if (specifier == nullptr) {
+        RCP_LOGE("HandleResponseWithBatterCellular NetSpecifier is null, return Error::Internal");
+        return Error::Internal;
+    }
+    specifier->netCapabilities_.bearerTypes_.insert(NetBearType::BEARER_CELLULAR);
+    auto ret = DfxUtils::CallNetManagerFunctionSync(
+        [&specifier, this]() -> int32_t {
+            RCP_LOGI("RegisterNetConnCallback in.");
+            return NetConnClient::GetInstance().RegisterNetConnCallback(specifier, netconnCallback_, 0);
+        },
+        "RCP_RequestBatterCellular", DfxUtils::NetManagerFunctions::REQUEST_NET_CONNECTION);
+    return ret != NETMANAGER_SUCCESS ? Error::Internal : Error::NoErr;
 }
 #endif
 

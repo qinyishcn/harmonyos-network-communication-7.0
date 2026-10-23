@@ -82,6 +82,7 @@ enum class NetManagerFunctions : int64_t {
     IS_PREFER_CELLULAR_URL = 15,
     USE_HTTP3 = 16,
     UPDATE_HTTP_INFO = 17,
+    GET_NET_CAPABILITIE = 18,
 };
 
 enum class KernelFunctions : int64_t {

@@ -131,6 +131,9 @@ collaboration_rcp_native_external_deps = [
   "init:libbegetutil",
   "json:nlohmann_json_static",
   "huks:libhukssdk",
+  "netstack:http_interceptor",
+  "zlib:shared_libz",
+  "brotli:brotli_shared",
 ]
 collaboration_rcp_native_include_dirs = [
   "frameworks/native/rcp/include",
@@ -143,6 +146,11 @@ ohos_shared_library("rcp_dfx") {
   sources = [
     "utils/src/rcp_dfx.cpp",
   ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   include_dirs = [
     "utils/include",
@@ -164,6 +172,11 @@ ohos_shared_library("rcp_network_listener") {
     "frameworks/native/rcp/src/system_proxy.cpp",
     "frameworks/native/rcp/src/vpn_network_listener.cpp",
   ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   include_dirs = collaboration_rcp_native_include_dirs
   deps = [ ":rcp_dfx" ]
@@ -189,6 +202,11 @@ config("collaboration_rcp_native_public_config") {
 }
 ohos_shared_library("collaboration_rcp_native") {
   public_configs = [":collaboration_rcp_native_public_config"]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   sources = collaboration_rcp_native_sources
   include_dirs = collaboration_rcp_native_include_dirs
@@ -199,22 +217,31 @@ ohos_shared_library("collaboration_rcp_native") {
   ]
   external_deps = collaboration_rcp_native_external_deps
   external_deps += [ "cares:c_ares" ]
-  
-  if (network_communication_http_boringssl) {
-    external_deps += [
-      "netmanager_enhanced:ssl_boringssl",
-    ]
-    version_script = "rcp_native.map"
-  } else {
-    external_deps += [
-      "openssl:libcrypto_shared",
-      "openssl:libssl_shared",
-    ]
-  }
-  defines = [
+  defines = []
+  # HTTP/curl TLS is OpenSSL (curl_shared_http3). Do not DT_NEED libboringssl_ssl:
+  # its SSL_new would interpose curl and mix with libcrypto_openssl (SIGSEGV in
+  # X509_VERIFY_PARAM_inherit). QUIC keeps BoringSSL in librcp_quic.so.
+  external_deps += [
+    "openssl:libcrypto_shared",
+    "openssl:libssl_shared",
+  ]
+  version_script = "rcp_native.map"
+  defines += [
     "USE_ARES",
     "USE_NETMANAGER_PROXY",
   ]
+  if (network_communication_openhitls) {
+    external_deps += [
+      "openhitls:openhitls_bsl",
+      "openhitls:openhitls_crypto",
+      "openhitls:openhitls_pki",
+      "openhitls:openhitls_tls",
+      "openhitls:openhitls_auth",
+    ]
+    defines += [
+      "USE_OPENHITLS",
+    ]
+  }
   if (is_ohos && is_standard_system && !is_arkui_x && product_name != "ohos-sdk") {
     defines += [ "ENABLE_FFRT_IF_NOT_SDK" ]
     external_deps += [ "ffrt:libffrt" ]
@@ -225,7 +252,10 @@ ohos_shared_library("collaboration_rcp_native") {
   subsystem_name = "communication"
   part_name = "remote_communication"
   remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
+  cflags = [ 
+    "-frtti",
+    "-fstack-protector-all"
+  ]
 }
 
 collaboration_rcp_napi_sources = [
@@ -252,6 +282,7 @@ collaboration_rcp_napi_deps = [
 collaboration_rcp_napi_external_deps = [
   "hilog:libhilog",
   "napi:ace_napi",
+  "node:node_header_notice",
   "netmanager_base:net_conn_manager_if",
   "bounds_checking_function:libsec_shared",
   "json:nlohmann_json_static",
@@ -262,6 +293,12 @@ collaboration_rcp_napi_include_dirs = [
 ] + collaboration_rcp_native_include_dirs
 ohos_source_set("collaboration_rcp_static") {
   sources = collaboration_rcp_napi_sources
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
   include_dirs = collaboration_rcp_napi_include_dirs
   deps = collaboration_rcp_napi_deps
   external_deps = collaboration_rcp_napi_external_deps
@@ -272,11 +309,19 @@ ohos_source_set("collaboration_rcp_static") {
   subsystem_name = "communication"
   part_name = "remote_communication"
   remove_configs = [ "//build/config/compiler:no_rtti" ]
-  cflags = [ "-frtti" ]
+  cflags = [ 
+    "-frtti",
+    "-fstack-protector-all"
+  ]
 }
 
 ohos_shared_library("rcp") {
   defines = [ "USE_ARES" ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   deps = [ ":collaboration_rcp_static" ]
   external_deps = [ "hilog:libhilog" ]
@@ -289,6 +334,11 @@ ohos_shared_library("rcp_external_deps") {
   sources = [
     "utils/src/rcp_external_deps.cpp",
   ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   branch_protector_ret = "pac_ret"
   include_dirs = [
     "utils/include",
