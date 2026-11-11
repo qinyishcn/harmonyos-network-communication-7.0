@@ -23,58 +23,62 @@ namespace cpp {
 
 using namespace std;
 
-void CppMsgProcessor::generate_field_offset()
+constexpr int INDENT_L1 = 4;
+constexpr int INDENT_L2 = 8;
+constexpr int INDENT_L3 = 12;
+
+void CppMsgProcessor::GenerateFieldOffset()
 {
-    uint32_t field_offset = FLOWBUF_LAYOUT_HEADER_SIZE;
-    uint32_t field_size = 0;
+    uint32_t fieldOffset = FLOWBUF_LAYOUT_HEADER_SIZE;
+    uint32_t fieldSize = 0;
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         IdlType field_type = field_desc->get_field_type();
         if (field_type == IDL_TYPE_ARRAY) {
-            field_size = field_desc->get_array_size() * generate_cpptype_size(field_desc->get_type());
+            fieldSize = field_desc->get_array_size() * generate_cpptype_size(field_desc->get_type());
         } else {
-            field_size = generate_cpptype_size(field_type);
+            fieldSize = generate_cpptype_size(field_type);
         }
-        field_desc->set_field_size(to_string(field_size));
-        field_desc->set_field_offset(to_string(field_offset));
-        field_offset += field_size;
+        field_desc->set_field_size(to_string(fieldSize));
+        field_desc->set_field_offset(to_string(fieldOffset));
+        fieldOffset += fieldSize;
     }
 }
 
-void CppMsgProcessor::generate_self_definition()
+void CppMsgProcessor::GenerateSelfDefinition()
 {
-    m_head_string += "struct " + m_object_name + "this {\n";
-    m_head_string += "        uint32_t _size;\n        handle _self;\n";
+    m_headString += "struct " + m_object_name + "this {\n";
+    m_headString += "        uint32_t _size;\n        handle _self;\n";
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         IdlType field_type = field_desc->get_type();
-        string field_name = get_lower_fieldname(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
         if (field_desc->get_array_size() > 0) {
-            m_head_string += "        " + generate_cpptype_string(field_type) + " m_" + field_name +
+            m_headString += "        " + generate_cpptype_string(field_type) + " m_" + fieldName +
                              "[" + to_string(field_desc->get_array_size()) + "];\n";
         } else if (field_desc->is_repeated()) {
-            m_head_string += "        handle m_" + field_name + ";\n";
+            m_headString += "        handle m_" + fieldName + ";\n";
         } else if (is_scalar_type(field_type)) {
-            m_head_string += field_type == IDL_TYPE_BOOL ? "        uint8_t m_" + field_name + ";\n" :
-            "        " + generate_cpptype_string(field_type) + " m_" + field_name + ";\n";
+            m_headString += field_type == IDL_TYPE_BOOL ? "        uint8_t m_" + fieldName + ";\n" :
+            "        " + generate_cpptype_string(field_type) + " m_" + fieldName + ";\n";
         } else if (field_type == IDL_TYPE_ENUM) {
-            m_head_string += "        " + CppCommon::get_variable_type(field_desc) +
-                             " m_" + field_name + ";\n";
+            m_headString += "        " + CppCommon::get_variable_type(field_desc) +
+                             " m_" + fieldName + ";\n";
         } else if (field_type == IDL_TYPE_RAWDATA) {
-            m_head_string += "        RawData m_" + field_name + ";\n";
+            m_headString += "        RawData m_" + fieldName + ";\n";
         } else {
-            m_head_string += "        handle m_" + field_name + ";\n";
+            m_headString += "        handle m_" + fieldName + ";\n";
         }
     }
 
-    m_head_string += "    } __attribute__((packed)) m_this;\n\n";
+    m_headString += "    } __attribute__((packed)) m_this;\n\n";
 
-    generate_check_field_function();
+    GenerateCheckFieldFunction();
 
-    m_head_string += "};\n";
+    m_headString += "};\n";
 }
 
-void CppMsgProcessor::generate_field_function()
+void CppMsgProcessor::GenerateFieldFunction()
 {
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
@@ -89,137 +93,137 @@ void CppMsgProcessor::generate_field_function()
         }
     }
 
-    generate_helper_code();
+    GenerateHelperCode();
 }
 
-void CppMsgProcessor::generate_rawdata_vector_serialize(bool has_repeated_rawdata)
+void CppMsgProcessor::GenerateRawdataVectorSerialize(bool hasRepeatedRawdata)
 {
-    if (!has_repeated_rawdata) {
+    if (!hasRepeatedRawdata) {
         return;
     }
 
-    m_head_string += "    bool serialize_raw_vector(struct FlowbufSglDynamic *sgl, uint32_t &index,";
-    m_head_string += " handle vector_offset, uint32_t &offset)\n";
-    m_head_string += "    {\n";
-    m_head_string += "        uint8_t *addr = this->calc_addr<uint8_t *>(vector_offset);\n";
-    m_head_string += "        uint32_t size = *(uint32_t *)addr;\n";
-    m_head_string += "        RawData *_rawdata = (RawData *)(addr + OBJECT_OFFSET);\n";
-    m_head_string += "        for (uint32_t i = 0; i < size; ++i, _rawdata++) {\n";
-    m_head_string += "            if (_rawdata->len == 0) {\n";
-    m_head_string += "                continue;\n";
-    m_head_string += "            }\n";
-    m_head_string += "            if (!serialize_rawdata(*sgl, index++, *_rawdata, offset)) {\n";
-    m_head_string += "                return false;\n";
-    m_head_string += "            }\n";
-    m_head_string += "        }\n\n";
+    m_headString += "    bool serialize_raw_vector(struct FlowbufSglDynamic *sgl, uint32_t &index,";
+    m_headString += " handle vector_offset, uint32_t &offset)\n";
+    m_headString += "    {\n";
+    m_headString += "        uint8_t *addr = this->calc_addr<uint8_t *>(vector_offset);\n";
+    m_headString += "        uint32_t size = *(uint32_t *)addr;\n";
+    m_headString += "        RawData *_rawdata = (RawData *)(addr + OBJECT_OFFSET);\n";
+    m_headString += "        for (uint32_t i = 0; i < size; ++i, _rawdata++) {\n";
+    m_headString += "            if (_rawdata->len == 0) {\n";
+    m_headString += "                continue;\n";
+    m_headString += "            }\n";
+    m_headString += "            if (!serialize_rawdata(*sgl, index++, *_rawdata, offset)) {\n";
+    m_headString += "                return false;\n";
+    m_headString += "            }\n";
+    m_headString += "        }\n\n";
 
-    m_head_string += "        return true;\n";
-    m_head_string += "    }\n";
+    m_headString += "        return true;\n";
+    m_headString += "    }\n";
 }
 
-void CppMsgProcessor::generate_rawdata_serialize()
+void CppMsgProcessor::GenerateRawdataSerialize()
 {
-    bool has_repeated_rawdata = false;
+    bool hasRepeatedRawdata = false;
 
-    m_head_string += "    bool serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset);\n";
-    m_impl_string += "bool " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) +
+    m_headString += "    bool serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset);\n";
+    m_implString += "bool " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) +
         "::serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset)\n{\n";
 
     for (uint32_t i = 0; i < m_object_desc->field_count(); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         if (field_desc->is_repeated()) {
-            generate_repeated_rawdata_serialize(field_desc, has_repeated_rawdata);
+            generate_repeated_rawdata_serialize(field_desc, hasRepeatedRawdata);
         } else {
             generate_single_rawdata_serialize(field_desc);
         }
     }
 
-    m_impl_string += "    return true;\n}\n\n";
-    generate_rawdata_vector_serialize(has_repeated_rawdata);
+    m_implString += "    return true;\n}\n\n";
+    GenerateRawdataVectorSerialize(hasRepeatedRawdata);
 }
 
 void CppMsgProcessor::generate_single_rawdata_serialize(const std::shared_ptr<FieldDesc>& field_desc)
 {
     auto type = field_desc->get_type();
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string += "    if ((m_this.m_" + field_name + ".len > 0) && " +
-            "!serialize_rawdata(*sgl, index++, m_this.m_" + field_name + ", offset)) {\n" +
+        m_implString += "    if ((m_this.m_" + fieldName + ".len > 0) && " +
+            "!serialize_rawdata(*sgl, index++, m_this.m_" + fieldName + ", offset)) {\n" +
             "        return false;\n" +
             "    }\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_single_nested_raw_serialize(variable_type, field_name);
+            GenerateSingleNestedRawSerialize(variableType, fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_single_nested_raw_serialize(variable_type, field_name);
+            GenerateSingleNestedRawSerialize(variableType, fieldName);
         }
     }
 }
 
-void CppMsgProcessor::generate_single_nested_raw_serialize(const string& variable_type, const string& field_name)
+void CppMsgProcessor::GenerateSingleNestedRawSerialize(const string& variableType, const string& fieldName)
 {
-    m_impl_string += "    if ((this->m_this.m_" + field_name + " != 0) && " +
-        "!this->calc_addr<" + variable_type + " *>(this->m_this.m_" + field_name +
+    m_implString += "    if ((this->m_this.m_" + fieldName + " != 0) && " +
+        "!this->calc_addr<" + variableType + " *>(this->m_this.m_" + fieldName +
         ")->serialize_raw(sgl, index, offset)) {\n" +
         "        return false;\n" +
         "    }\n";
 }
 
 void CppMsgProcessor::generate_repeated_rawdata_serialize(const std::shared_ptr<FieldDesc>& field_desc,
-                                                          bool& has_repeated_rawdata)
+                                                          bool& hasRepeatedRawdata)
 {
     auto type = field_desc->get_type();
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
     if (type == IDL_TYPE_RAWDATA) {
-        has_repeated_rawdata = true;
-        m_impl_string += "    if ((this->m_this.m_" + field_name + " != 0) && " +
+        hasRepeatedRawdata = true;
+        m_implString += "    if ((this->m_this.m_" + fieldName + " != 0) && " +
             "!this->serialize_raw_vector(sgl, index, m_this.m_" +
-            field_name + ", offset)) {\n" +
+            fieldName + ", offset)) {\n" +
             "        return false;\n" +
             "    }\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_repeated_nested_raw_serialize(variable_type, field_name);
+            GenerateRepeatedNestedRawSerialize(variableType, fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_repeated_nested_raw_serialize(variable_type, field_name);
+            GenerateRepeatedNestedRawSerialize(variableType, fieldName);
         }
     }
 }
 
-void CppMsgProcessor::generate_repeated_nested_raw_serialize(const string& variable_type, const string& field_name)
+void CppMsgProcessor::GenerateRepeatedNestedRawSerialize(const string& variableType, const string& fieldName)
 {
-    m_impl_string += "    std::vector<" + variable_type + " *> " + field_name + "_vec = this->" +
-        field_name + "();\n" +
-        "    for (uint32_t k = 0; k < " + field_name + "_vec.size(); ++k) {\n" +
-        "        if (" + field_name + "_vec[k] != nullptr && !" + field_name +
+    m_implString += "    std::vector<" + variableType + " *> " + fieldName + "_vec = this->" +
+        fieldName + "();\n" +
+        "    for (uint32_t k = 0; k < " + fieldName + "_vec.size(); ++k) {\n" +
+        "        if (" + fieldName + "_vec[k] != nullptr && !" + fieldName +
         "_vec[k]->serialize_raw(sgl, index, offset)) {\n" +
         "            return false;\n" +
         "        }\n" +
         "    }\n";
 }
 
-void CppMsgProcessor::generate_rawdata_deserialize()
+void CppMsgProcessor::GenerateRawdataDeserialize()
 {
-    m_head_string +=
+    m_headString +=
         "    bool deserialize_raw(FlowbufSglDynamic const& sgl, uint32_t& index, uint64_t& used_sge_size);\n\n";
 
-    m_impl_string += "bool " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) +
+    m_implString += "bool " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) +
     "::deserialize_raw(FlowbufSglDynamic const& sgl, uint32_t& index, uint64_t& used_sge_size)\n{\n";
 
     for (uint32_t i = 0; i < m_object_desc->field_count(); ++i) {
@@ -231,43 +235,43 @@ void CppMsgProcessor::generate_rawdata_deserialize()
         }
     }
 
-    m_impl_string += "    return true;\n}\n\n";
+    m_implString += "    return true;\n}\n\n";
 }
 
 void CppMsgProcessor::generate_single_rawdata_deserialize(const std::shared_ptr<FieldDesc>& field_desc)
 {
     auto type = field_desc->get_type();
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
+    string variableType = CppCommon::get_variable_type(field_desc);
 
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string +=
-            "    if (!is_field_incompatible(" + field_offset + ", "+ field_size + ") && " +
-            "!is_field_overflow(" + field_offset + ", "+ field_size + ", flowbuffer_size()) &&\n" +
-            "        !deserialize_single_raw(sgl, index, this->m_this.m_" + field_name + ", used_sge_size)) {\n" +
+        m_implString +=
+            "    if (!is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") && " +
+            "!is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", flowbuffer_size()) &&\n" +
+            "        !deserialize_single_raw(sgl, index, this->m_this.m_" + fieldName + ", used_sge_size)) {\n" +
             "        return false;\n" +
             "    }\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_single_nested_raw_deserialize(variable_type, field_name);
+            GenerateSingleNestedRawDeserialize(variableType, fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_single_nested_raw_deserialize(variable_type, field_name);
+            GenerateSingleNestedRawDeserialize(variableType, fieldName);
         }
     }
 }
 
-void CppMsgProcessor::generate_single_nested_raw_deserialize(const string& variable_type, const string& field_name)
+void CppMsgProcessor::GenerateSingleNestedRawDeserialize(const string& variableType, const string& fieldName)
 {
-    m_impl_string += "    " + variable_type + "* _" + field_name + " = this->" + field_name + "();\n" +
-        "    if (_" + field_name + " != nullptr && !_" + field_name +
+    m_implString += "    " + variableType + "* _" + fieldName + " = this->" + fieldName + "();\n" +
+        "    if (_" + fieldName + " != nullptr && !_" + fieldName +
         "->deserialize_raw(sgl, index, used_sge_size)) {\n" +
         "        return false;\n" +
         "    }\n";
@@ -276,15 +280,15 @@ void CppMsgProcessor::generate_single_nested_raw_deserialize(const string& varia
 void CppMsgProcessor::generate_repeated_rawdata_deserialize(const std::shared_ptr<FieldDesc>& field_desc)
 {
     auto type = field_desc->get_type();
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string += "    uint8_t *" + field_name + "_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-            field_name +");\n" +
-            "    uint32_t "+ field_name + "size = " + field_name + "_size();\n" +
-            "    for (uint32_t i = 0; i < " + field_name + "size; ++i) {\n" +
-            "        RawData *_rawdata = (RawData *)(" + field_name +
+        m_implString += "    uint8_t *" + fieldName + "_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
+            fieldName +");\n" +
+            "    uint32_t "+ fieldName + "size = " + fieldName + "_size();\n" +
+            "    for (uint32_t i = 0; i < " + fieldName + "size; ++i) {\n" +
+            "        RawData *_rawdata = (RawData *)(" + fieldName +
             "_addr + OBJECT_OFFSET + i * sizeof(RawData));\n" +
             "        if (!deserialize_single_raw(sgl, index, *_rawdata, used_sge_size)) {\n" +
             "            return false;\n" +
@@ -294,35 +298,35 @@ void CppMsgProcessor::generate_repeated_rawdata_deserialize(const std::shared_pt
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_repeated_nested_raw_deserialize(variable_type, field_name);
+            GenerateRepeatedNestedRawDeserialize(variableType, fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_repeated_nested_raw_deserialize(variable_type, field_name);
+            GenerateRepeatedNestedRawDeserialize(variableType, fieldName);
         }
     }
 }
 
-void CppMsgProcessor::generate_repeated_nested_raw_deserialize(const string& variable_type, const string& field_name)
+void CppMsgProcessor::GenerateRepeatedNestedRawDeserialize(const string& variableType, const string& fieldName)
 {
-    m_impl_string += "    std::vector<" + variable_type + " *> " + field_name + "_vec = this->" +
-        field_name + "();\n" +
-        "    for (uint32_t k = 0; k < " + field_name + "_vec.size(); ++k) {\n" +
-        "        if (" + field_name + "_vec[k] != nullptr && !" + field_name +
+    m_implString += "    std::vector<" + variableType + " *> " + fieldName + "_vec = this->" +
+        fieldName + "();\n" +
+        "    for (uint32_t k = 0; k < " + fieldName + "_vec.size(); ++k) {\n" +
+        "        if (" + fieldName + "_vec[k] != nullptr && !" + fieldName +
         "_vec[k]->deserialize_raw(sgl, index, used_sge_size)) {\n" +
         "            return false;\n" +
         "        }\n" +
         "    }\n";
 }
 
-void CppMsgProcessor::generate_static_function()
+void CppMsgProcessor::GenerateStaticFunction()
 {
-    m_head_string += "class " + m_object_name + " {\npublic:\n";
+    m_headString += "class " + m_object_name + " {\npublic:\n";
     if (m_object_desc->field_count() == 0) {
-        m_head_string += "    static " + m_object_name + " *create(Flowbuffer *fb);\n";
-        m_impl_string += m_object_name + "* " + m_object_name + "::create(Flowbuffer *fb)\n" +
+        m_headString += "    static " + m_object_name + " *create(Flowbuffer *fb);\n";
+        m_implString += m_object_name + "* " + m_object_name + "::create(Flowbuffer *fb)\n" +
             "{\n" +
             "    if (fb == nullptr) {\n" +
             "        return nullptr;\n" + "    }\n" +
@@ -336,18 +340,18 @@ void CppMsgProcessor::generate_static_function()
             "    return (" + m_object_name + " *)rst;\n" +
             "}\n";
     } else {
-        generate_param_construction();
+        GenerateParamConstruction();
     }
 }
 
-void CppMsgProcessor::generate_raw_release_function()
+void CppMsgProcessor::GenerateRawReleaseFunction()
 {
     if (!m_object_desc->has_raw()) {
         return;
     }
 
-    m_head_string += "    void check_and_release_raw(uint64_t& freed_addr);\n";
-    m_impl_string += "void " + m_object_name +
+    m_headString += "    void check_and_release_raw(uint64_t& freed_addr);\n";
+    m_implString += "void " + m_object_name +
         "::check_and_release_raw(uint64_t& freed_addr)\n" +
         "{\n";
 
@@ -360,34 +364,34 @@ void CppMsgProcessor::generate_raw_release_function()
         }
     }
 
-    m_impl_string += "}\n\n";
+    m_implString += "}\n\n";
 }
 
-void CppMsgProcessor::generate_param_construction()
+void CppMsgProcessor::GenerateParamConstruction()
 {
-    string param_rst = "";
-    string func_body_rst = "";
-    string param_default = "";
-    string param_default_body = "";
+    string paramRst = "";
+    string funcBodyRst = "";
+    string paramDefault = "";
+    string paramDefaultBody = "";
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         if (field_desc->get_array_size() > 0) {
-            generate_array_construction(field_desc, param_rst, func_body_rst);
+            generate_array_construction(field_desc, paramRst, funcBodyRst);
         } else if (field_desc->is_repeated()) {
-            generate_vector_construction(field_desc, param_rst, func_body_rst);
+            generate_vector_construction(field_desc, paramRst, funcBodyRst);
         } else if (field_desc->get_type() == IDL_TYPE_MAP) {
-            generate_map_construction(field_desc, param_rst, func_body_rst);
+            generate_map_construction(field_desc, paramRst, funcBodyRst);
         } else {
-            generate_single_construction(field_desc, param_rst, func_body_rst, param_default, param_default_body);
+            generate_single_construction(field_desc, paramRst, funcBodyRst, paramDefault, paramDefaultBody);
         }
     }
 
-    param_rst += param_default;
-    param_rst = param_rst.substr(0, param_rst.size() - PARAM_TAIL_LENGTH);
+    paramRst += paramDefault;
+    paramRst = paramRst.substr(0, paramRst.size() - PARAM_TAIL_LENGTH);
 
-    if (m_default_field_num < static_cast<uint32_t>(m_object_desc->field_count())) {
-        m_head_string += "    static " + m_object_name + " *create(Flowbuffer *fb)\n" +
+    if (m_defaultFieldNum < static_cast<uint32_t>(m_object_desc->field_count())) {
+        m_headString += "    static " + m_object_name + " *create(Flowbuffer *fb)\n" +
                          "    {\n" +
                          "        if (fb == nullptr) {\n" +
                          "            return nullptr;\n" +
@@ -400,14 +404,14 @@ void CppMsgProcessor::generate_param_construction()
                          "        rst->_size = sizeof(m_this);\n" +
                          "        rst->_self = fb->calc_offset((uint8_t*)rst);\n" +
                          "        " + m_object_name + " *r = (" + m_object_name + " *)rst;\n" +
-                         param_default_body +
+                         paramDefaultBody +
                          "        return r;\n" +
                          "    }\n\n";
     }
 
-    if (!param_rst.empty()) {
-        m_head_string += "    static " + m_object_name + " *create(Flowbuffer *fb, " +
-            param_rst + ")\n" +
+    if (!paramRst.empty()) {
+        m_headString += "    static " + m_object_name + " *create(Flowbuffer *fb, " +
+            paramRst + ")\n" +
             "    {\n" +
             "        if (fb == nullptr) {\n            return nullptr;\n        }\n        struct " +
             m_object_name + "this *_this = (struct " + m_object_name + "this" +
@@ -418,21 +422,21 @@ void CppMsgProcessor::generate_param_construction()
             "        _this->_size = sizeof(m_this);\n" +
             "        _this->_self = fb->calc_offset((uint8_t*)_this);\n" +
             "        " + m_object_name + " *rst = (" + m_object_name + " *)_this;\n" +
-            func_body_rst +
+            funcBodyRst +
             "        return rst;\n" +
             "    }\n\n";
     }
 }
 
 void CppMsgProcessor::generate_array_construction(const shared_ptr<const FieldDesc>& field_desc,
-    string& input_param, string& func_body_str) const
+    string& inputParam, string& func_body_str) const
 {
     auto type = field_desc->get_type();
     string name_str = get_lower_fieldname(field_desc);
 
     string type_str = generate_cpptype_string(field_desc->get_type());
     if (is_scalar_type(type)) {
-        input_param += type_str + " *" + name_str + "_arr, uint32_t " + name_str + "_size, ";
+        inputParam += type_str + " *" + name_str + "_arr, uint32_t " + name_str + "_size, ";
     } else {
         return;
     }
@@ -443,24 +447,24 @@ void CppMsgProcessor::generate_array_construction(const shared_ptr<const FieldDe
 }
 
 void CppMsgProcessor::generate_vector_construction(const shared_ptr<const FieldDesc>& field_desc,
-    string& input_param, string& func_body_str) const
+    string& inputParam, string& func_body_str) const
 {
     auto type = field_desc->get_type();
     string name_str = get_lower_fieldname(field_desc);
     string type_str = generate_cpptype_string(field_desc->get_type());
 
     if (is_scalar_type(type)) {
-        input_param += "const std::vector<" + type_str + ">&" + name_str + ", ";
+        inputParam += "const std::vector<" + type_str + ">&" + name_str + ", ";
     } else if (type == IDL_TYPE_STRING) {
-        input_param += "const std::vector<std::string>&" + name_str + ", ";
+        inputParam += "const std::vector<std::string>&" + name_str + ", ";
     } else if (type == IDL_TYPE_BYTES) {
-        input_param += "const std::vector<std::pair<uint8_t *, uint32_t>>& " + name_str + ", ";
+        inputParam += "const std::vector<std::pair<uint8_t *, uint32_t>>& " + name_str + ", ";
     } else if (type == IDL_TYPE_MESSAGE) {
-        input_param += "const std::vector<" + CppCommon::get_variable_type(field_desc) + " *>&" + name_str + ", ";
+        inputParam += "const std::vector<" + CppCommon::get_variable_type(field_desc) + " *>&" + name_str + ", ";
     } else if (type == IDL_TYPE_UNION) {
-        input_param += "const std::vector<" + CppCommon::get_variable_type(field_desc) + " *>&" + name_str + ", ";
+        inputParam += "const std::vector<" + CppCommon::get_variable_type(field_desc) + " *>&" + name_str + ", ";
     } else if (type == IDL_TYPE_RAWDATA) {
-        input_param += "const std::vector<Raw>&" + name_str + ", ";
+        inputParam += "const std::vector<Raw>&" + name_str + ", ";
     }
     func_body_str += "        if (!rst->set_" + name_str + "(fb, " + name_str + ")) {\n" +
                      "            return nullptr;\n" +
@@ -468,9 +472,9 @@ void CppMsgProcessor::generate_vector_construction(const shared_ptr<const FieldD
 }
 
 void CppMsgProcessor::generate_map_construction(const shared_ptr<const FieldDesc>& field_desc,
-    string& input_param, string& func_body_str) const
+    string& inputParam, string& func_body_str) const
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     IdlType key_type = map_desc->get_key_type();
     IdlType value_type = map_desc->get_value_type();
@@ -484,18 +488,18 @@ void CppMsgProcessor::generate_map_construction(const shared_ptr<const FieldDesc
     }
 
     if (is_scalar_type(value_type)) {
-        input_param += key_str + generate_cpptype_string(value_type) + "> " + field_name + ", ";
+        inputParam += key_str + generate_cpptype_string(value_type) + "> " + fieldName + ", ";
     } else if (value_type == IDL_TYPE_STRING) {
-        input_param += key_str + "std::string> " + field_name + ", ";
+        inputParam += key_str + "std::string> " + fieldName + ", ";
     } else if (value_type == IDL_TYPE_BYTES) {
-        input_param += key_str + "std::pair<uint8_t *, uint32_t>> " + field_name + ", ";
+        inputParam += key_str + "std::pair<uint8_t *, uint32_t>> " + fieldName + ", ";
     } else if (value_type == IDL_TYPE_ENUM) {
-        input_param += key_str + value_name + "> " + field_name + ", ";
+        inputParam += key_str + value_name + "> " + fieldName + ", ";
     } else if (value_type == IDL_TYPE_MESSAGE || value_type == IDL_TYPE_UNION) {
-        input_param += key_str + value_name + " *> " + field_name + ", ";
+        inputParam += key_str + value_name + " *> " + fieldName + ", ";
     }
 
-    func_body_str += "        if (!rst->set_" + field_name + "(fb, " + field_name + ")) {\n" +
+    func_body_str += "        if (!rst->set_" + fieldName + "(fb, " + fieldName + ")) {\n" +
                      "            return nullptr;\n" +
                      "        }\n";
 }
@@ -542,7 +546,7 @@ void CppMsgProcessor::generate_default_param_construction(const shared_ptr<const
             "        }\n";
     } else if (type == IDL_TYPE_ENUM) {
         string enum_type = CppCommon::get_variable_type(field_desc);
-        string prefix = CppCommon::get_enum_prefix(field_desc->get_definedname());
+        string prefix = CppCommon::GetEnumPrefix(field_desc->get_definedname());
         param_default_str += enum_type + " " + name_str + " = " + enum_type + "::" +
                        prefix + default_str + ", ";
         param_default_body_str +=
@@ -553,7 +557,7 @@ void CppMsgProcessor::generate_default_param_construction(const shared_ptr<const
 }
 
 void CppMsgProcessor::generate_single_construction(const shared_ptr<const FieldDesc>& field_desc,
-    string& input_param, string& func_body_str, string& param_default_str,
+    string& inputParam, string& func_body_str, string& param_default_str,
     string& param_default_body_str)
 {
     auto type = field_desc->get_type();
@@ -577,27 +581,27 @@ void CppMsgProcessor::generate_single_construction(const shared_ptr<const FieldD
     }
 
     if (field_desc->has_default()) {
-        m_default_field_num++;
+        m_defaultFieldNum++;
         generate_default_param_construction(field_desc, param_default_str, param_default_body_str);
         return;
     }
 
-    auto variable_type = CppCommon::get_variable_type(field_desc);
+    auto variableType = CppCommon::get_variable_type(field_desc);
     if (is_scalar_type(type)) {
-        input_param += type_str + " " + name_str + ", ";
+        inputParam += type_str + " " + name_str + ", ";
     } else if (type == IDL_TYPE_STRING) {
-        input_param += "const std::string& " + name_str + ", ";
+        inputParam += "const std::string& " + name_str + ", ";
     } else if (type == IDL_TYPE_BYTES) {
-        input_param += "uint8_t *" + name_str + "_content, uint32_t " + name_str + "_length, ";
+        inputParam += "uint8_t *" + name_str + "_content, uint32_t " + name_str + "_length, ";
     } else if (type == IDL_TYPE_ENUM) {
-        input_param += type_str + " " + variable_type + " " + name_str + ", ";
+        inputParam += type_str + " " + variableType + " " + name_str + ", ";
     } else if (type == IDL_TYPE_MESSAGE) {
-        input_param += variable_type +
+        inputParam += variableType +
             " *" + name_str + ", ";
     } else if (type == IDL_TYPE_UNION) {
-        input_param += variable_type + " *" + name_str + ", ";
+        inputParam += variableType + " *" + name_str + ", ";
     } else if (type == IDL_TYPE_RAWDATA) {
-        input_param += "const Raw &" + name_str + ", ";
+        inputParam += "const Raw &" + name_str + ", ";
     } else {
         return;
     }
@@ -606,11 +610,11 @@ void CppMsgProcessor::generate_single_construction(const shared_ptr<const FieldD
 string CppMsgProcessor::generate_field_checker(const shared_ptr<const FieldDesc>& field_desc,
     const std::string& ret_str) const
 {
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     auto type = field_desc->get_field_type();
-    string condition = "is_field_incompatible(" + field_offset + ", " + field_size +
-         ") || is_field_overflow(" + field_offset + ", " + field_size + ", flowbuffer_size())";
+    string condition = "is_field_incompatible(" + fieldOffset + ", " + fieldSize +
+         ") || is_field_overflow(" + fieldOffset + ", " + fieldSize + ", flowbuffer_size())";
 
     if (type == IDL_TYPE_STRING || type == IDL_TYPE_BYTES || type == IDL_TYPE_MAP || type == IDL_TYPE_VERTOR) {
         condition += " || fb == nullptr";
@@ -690,22 +694,22 @@ void CppMsgProcessor::generate_map_code(const shared_ptr<const FieldDesc>& field
 
 void CppMsgProcessor::generate_scalar_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name + "(" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName + "(" +
                      generate_cpptype_string(field_desc->get_type()) + " value);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(" +
                      generate_cpptype_string(field_desc->get_type()) + " value)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     "    this->m_this.m_" + field_name + " = value;\n" +
+                     "    this->m_this.m_" + fieldName + " = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string rst_dst = "rst + OBJECT_OFFSET";
     string set_size = "set_size";
     string set_str_src = "set_string.c_str()";
@@ -714,9 +718,9 @@ void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>
     string cpy_size = "cpy_size";
     string set_str = "set_string";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::string& set_string);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::string& set_string)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
@@ -724,32 +728,32 @@ void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>
                      "    if (set_size > UINT32_MAX - STRING_PADDING) {\n" +
                      "        return false;\n" +
                      "    }\n" +
-                     "    if (this->m_this.m_" + field_name + " == 0) {\n" +
+                     "    if (this->m_this.m_" + fieldName + " == 0) {\n" +
                      "        uint8_t *rst = (uint8_t *)fb->fb_alloc(set_size + STRING_PADDING);\n" +
                      "        if (rst == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     "        this->m_this.m_" + field_name + " = fb->calc_offset(rst);\n" +
-                     CppCommon::generate_memcpy_code(8, rst_dst, set_size, set_str_src, set_size, "false") +
+                     "        this->m_this.m_" + fieldName + " = fb->calc_offset(rst);\n" +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, rst_dst, set_size, set_str_src, set_size, "false") +
                      "        *(uint32_t *)rst = set_size + 1;\n" +
                      "    } else {\n" +
-                     "        uint32_t str_size = *this->calc_addr<uint32_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "        uint32_t str_size = *this->calc_addr<uint32_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "        if (str_size == 0) {\n" +
                      "            return false;\n" +
                      "        }\n" +
                      "        uint32_t cpy_size = str_size - 1 > set_size ? set_size : str_size - 1;\n" +
-                     "        uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name +
+                     "        uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName +
                      " + OBJECT_OFFSET);\n" +
-                     CppCommon::generate_memcpy_code(8, str_dst, str_size, set_str_src, cpy_size, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, str_dst, str_size, set_str_src, cpy_size, "false") +
                      "        *(uint8_t *)(str_addr + cpy_size) = 0;\n" +
                      "        *(uint32_t *)(str_addr - OBJECT_OFFSET) = cpy_size + 1;\n" +
                      "    }\n" +
                      "    return true;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const char *set_string);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const char *set_string)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
@@ -757,7 +761,7 @@ void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>
                      "        return false;\n" +
                      "    }\n" +
                      "    uint32_t set_size = 0;\n" +
-                     "    if (this->m_this.m_" + field_name + " == 0) {\n" +
+                     "    if (this->m_this.m_" + fieldName + " == 0) {\n" +
                      "        if (set_string == nullptr) {\n" +
                      "            return true;\n" +
                      "        }\n" +
@@ -766,23 +770,23 @@ void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>
                      "        if (rst == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     "        this->m_this.m_" + field_name + " = fb->calc_offset(rst);\n" +
-                     CppCommon::generate_memcpy_code(8, rst_dst, set_size, set_str, set_size, "false") +
+                     "        this->m_this.m_" + fieldName + " = fb->calc_offset(rst);\n" +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, rst_dst, set_size, set_str, set_size, "false") +
                      "        *(uint32_t *)rst = set_size + 1;\n" +
                      "    } else {\n" +
-                     "        uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name +
+                     "        uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName +
                      " + OBJECT_OFFSET);\n" +
                      "        if (set_string == nullptr) {\n" +
                      "            *(uint32_t *)(str_addr - OBJECT_OFFSET) = 0;\n" +
                      "            return true;\n" +
                      "        }\n" +
                      "        set_size = strlen(set_string);\n" +
-                     "        uint32_t str_size = *this->calc_addr<uint32_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "        uint32_t str_size = *this->calc_addr<uint32_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "        if (str_size == 0) {\n" +
                      "            return false;\n" +
                      "        }\n" +
                      "        uint32_t cpy_size = str_size - 1 > set_size ? set_size : str_size - 1;\n" +
-                     CppCommon::generate_memcpy_code(8, str_dst, str_size, set_str, cpy_size, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, str_dst, str_size, set_str, cpy_size, "false") +
                      "        *(uint8_t *)(str_addr + cpy_size) = 0;\n" +
                      "        *(uint32_t *)(str_addr - OBJECT_OFFSET) = cpy_size + 1;\n" +
                      "    }\n" +
@@ -792,39 +796,39 @@ void CppMsgProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>
 
 void CppMsgProcessor::generate_bytes_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    std::string field_name = get_lower_fieldname(field_desc);
+    std::string fieldName = get_lower_fieldname(field_desc);
     string addr_dst = "addr + OBJECT_OFFSET";
-    string filed_len = field_name + "_length";
-    string src = field_name + "_content";
+    string filed_len = fieldName + "_length";
+    string src = fieldName + "_content";
     string origin = "origin_addr + OBJECT_OFFSET";
     string origin_len = "origin_len";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
-                     "(Flowbuffer *fb, uint8_t *" + field_name + "_content, uint32_t " + field_name + "_length);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
-                     "(Flowbuffer *fb, uint8_t *" + field_name + "_content, uint32_t " + field_name + "_length)\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
+                     "(Flowbuffer *fb, uint8_t *" + fieldName + "_content, uint32_t " + fieldName + "_length);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
+                     "(Flowbuffer *fb, uint8_t *" + fieldName + "_content, uint32_t " + fieldName + "_length)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     "    if (" + field_name + "_length > UINT32_MAX - OBJECT_OFFSET) {\n" +
+                     "    if (" + fieldName + "_length > UINT32_MAX - OBJECT_OFFSET) {\n" +
                      "        return false;\n" +
                      "    }\n" +
-                     "    if (" + field_name + "_content == nullptr) {\n" +
+                     "    if (" + fieldName + "_content == nullptr) {\n" +
                      "        return true;\n" +
                      "    }\n" +
-                     "    if (this->m_this.m_" + field_name + " == 0) {\n" +
-                     "        uint8_t *addr = (uint8_t *)fb->fb_alloc(" + field_name + "_length + OBJECT_OFFSET);\n" +
+                     "    if (this->m_this.m_" + fieldName + " == 0) {\n" +
+                     "        uint8_t *addr = (uint8_t *)fb->fb_alloc(" + fieldName + "_length + OBJECT_OFFSET);\n" +
                      "        if (addr == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     "        this->m_this.m_" + field_name + " = fb->calc_offset(addr);\n" +
-                     CppCommon::generate_memcpy_code(8, addr_dst, filed_len, src, filed_len, "false") +
-                     "        *(uint32_t *)addr = " + field_name + "_length;\n" +
+                     "        this->m_this.m_" + fieldName + " = fb->calc_offset(addr);\n" +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, addr_dst, filed_len, src, filed_len, "false") +
+                     "        *(uint32_t *)addr = " + fieldName + "_length;\n" +
                      "    } else {\n" +
-                     "        uint8_t *origin_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "        uint8_t *origin_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "        uint32_t origin_len = *(uint32_t *)origin_addr;\n" +
-                     "        uint32_t cpy_len = origin_len > " + field_name + "_length ? " + field_name +
+                     "        uint32_t cpy_len = origin_len > " + fieldName + "_length ? " + fieldName +
                      "_length : origin_len;\n" +
-                     CppCommon::generate_memcpy_code(8, origin, origin_len, src, "cpy_len", "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, origin, origin_len, src, "cpy_len", "false") +
                      "        *(uint32_t *)origin_addr = cpy_len;\n" +
                      "    }\n" +
                      "    return true;\n" +
@@ -833,67 +837,67 @@ void CppMsgProcessor::generate_bytes_set_code(const shared_ptr<const FieldDesc>&
 
 void CppMsgProcessor::generate_enum_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" +
-                     field_name + "(" + variable_type + " value);\n";
-    m_impl_string += "bool " + m_object_name +"::set_" + field_name + "(" + variable_type + " value)\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" +
+                     fieldName + "(" + variableType + " value);\n";
+    m_implString += "bool " + m_object_name +"::set_" + fieldName + "(" + variableType + " value)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     "    this->m_this.m_" + field_name + "= value;\n" +
+                     "    this->m_this.m_" + fieldName + "= value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppMsgProcessor::generate_array_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     string array_type = generate_cpptype_string(field_desc->get_type());
     string array_size = to_string(field_desc->get_array_size());
-    string dst = "&this->m_this.m_" + field_name;
+    string dst = "&this->m_this.m_" + fieldName;
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" +
-        field_name + "(uint32_t idx, " + array_type + " value);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(uint32_t idx, " + array_type + " value)" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" +
+        fieldName + "(uint32_t idx, " + array_type + " value);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(uint32_t idx, " + array_type + " value)" +
         "{\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || idx >= " + array_size + ") {\n" +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || idx >= " + array_size + ") {\n" +
         "        return false;\n" +
         "    }\n" +
-        "    this->m_this.m_" + field_name + "[idx] = value;\n" +
+        "    this->m_this.m_" + fieldName + "[idx] = value;\n" +
         "    return true;\n" +
         "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" +
-        field_name + "(" + array_type + " *" + field_name + "_arr, uint32_t " + field_name + "_size);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
-        "(" + array_type +" *arr, uint32_t " + field_name + "_size)" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" +
+        fieldName + "(" + array_type + " *" + fieldName + "_arr, uint32_t " + fieldName + "_size);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
+        "(" + array_type +" *arr, uint32_t " + fieldName + "_size)" +
         "{\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || arr == nullptr || " +
-        field_name + "_size > " + array_size + ") {\n" +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || arr == nullptr || " +
+        fieldName + "_size > " + array_size + ") {\n" +
         "        return false;\n" +
         "    }\n" +
-        "    uint32_t src_size = " + field_name + "_size" + " * sizeof(" + array_type + ");\n" +
-        CppCommon::generate_memcpy_code(4, dst, "src_size", "arr", "src_size", "false") +
+        "    uint32_t src_size = " + fieldName + "_size" + " * sizeof(" + array_type + ");\n" +
+        CppCommon::GenerateMemcpyCode(INDENT_L1, dst, "src_size", "arr", "src_size", "false") +
         "    return true;\n" +
         "}\n\n";
 }
 
 void CppMsgProcessor::generate_nested_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
-                     "(" + variable_type + " *" + field_name + ");\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(" +
-                     variable_type + " *" + field_name + ")\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
+                     "(" + variableType + " *" + fieldName + ");\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(" +
+                     variableType + " *" + fieldName + ")\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     "    this->m_this.m_" + field_name + " = " +
-                     field_name + " == nullptr ? 0 : " + field_name + "->get_self();\n" +
+                     "    this->m_this.m_" + fieldName + " = " +
+                     fieldName + " == nullptr ? 0 : " + fieldName + "->get_self();\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
@@ -904,10 +908,10 @@ void CppMsgProcessor::generate_oneof_set_code(const shared_ptr<const FieldDesc>&
 }
 
 void CppMsgProcessor::common_vector_set_generated_code(const shared_ptr<const FieldDesc>& field_desc,
-    const string &type, const string &set_code, const string &reset_code)
+    const string &type, const string &setCode, const string &reset_code)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    m_impl_string +=
+    string fieldName = get_lower_fieldname(field_desc);
+    m_implString +=
         generate_field_checker(field_desc, "false") +
         "    if (vec.empty()) {\n" +
         "        return true;\n" +
@@ -916,30 +920,30 @@ void CppMsgProcessor::common_vector_set_generated_code(const shared_ptr<const Fi
         "    if (set_size > (UINT32_MAX - OBJECT_OFFSET) / sizeof(" + type + ")) {\n" +
         "        return false;\n" +
         "    }\n" +
-        "    if (this->m_this.m_" + field_name + " == 0) {\n" +
+        "    if (this->m_this.m_" + fieldName + " == 0) {\n" +
         "        uint8_t *addr = (uint8_t *)fb->fb_alloc(set_size * sizeof(" + type +
         ") + OBJECT_OFFSET);\n" +
         "        if (addr == nullptr) {\n" +
         "            return false;\n" +
         "        }\n" +
-        "        this->m_this.m_" + field_name + " = fb->calc_offset(addr);\n" +
+        "        this->m_this.m_" + fieldName + " = fb->calc_offset(addr);\n" +
         "        *(uint32_t *)addr = set_size;\n";
-    m_impl_string += set_code;
-    m_impl_string = m_impl_string +
+    m_implString += setCode;
+    m_implString = m_implString +
         "    } else {\n" +
         "        uint8_t *origin_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-        field_name + ");\n" +
+        fieldName + ");\n" +
         "        uint32_t origin_len = *(uint32_t *)origin_addr;\n" +
         "        uint32_t cpy_len = origin_len > set_size ? set_size : origin_len;\n" +
         "        *(uint32_t *)origin_addr = cpy_len;\n";
-    m_impl_string += reset_code;
-    m_impl_string +=
+    m_implString += reset_code;
+    m_implString +=
         "    }\n";
 }
 
-void CppMsgProcessor::generate_deserialize_single_raw(std::string const& raw_field_name)
+void CppMsgProcessor::GenerateDeserializeSingleRaw(std::string const& raw_field_name)
 {
-    m_impl_string += "    if (" + raw_field_name + ".len > 0) {\n" +
+    m_implString += "    if (" + raw_field_name + ".len > 0) {\n" +
                      "        if (used_sge_size == sgl.sge[index].length) {\n" +
                      "            ++index;\n" +
                      "            used_sge_size = 0;\n" +
@@ -955,48 +959,48 @@ void CppMsgProcessor::generate_deserialize_single_raw(std::string const& raw_fie
 
 void CppMsgProcessor::generate_single_raw_release_function(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     auto type = field_desc->get_type();
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string += "    auto _" + field_name + " = " + field_name + "();\n" +
-            "    release_raw(_" + field_name + ", freed_addr);\n";
+        m_implString += "    auto _" + fieldName + " = " + fieldName + "();\n" +
+            "    release_raw(_" + fieldName + ", freed_addr);\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_single_nested_raw_release(field_name);
+            GenerateSingleNestedRawRelease(fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_single_nested_raw_release(field_name);
+            GenerateSingleNestedRawRelease(fieldName);
         }
     }
 }
 
 void CppMsgProcessor::generate_repeated_raw_release_function(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     auto type = field_desc->get_type();
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string += "    auto _" + field_name + " = " + field_name + "();\n" +
-            "    uint32_t " + field_name + "_size = _" + field_name + ".size();\n" +
-            "    for (uint32_t i = 0; i < " + field_name + "_size; ++i) {\n" +
-            "        Raw& _raw = _" + field_name + "[i];\n" +
+        m_implString += "    auto _" + fieldName + " = " + fieldName + "();\n" +
+            "    uint32_t " + fieldName + "_size = _" + fieldName + ".size();\n" +
+            "    for (uint32_t i = 0; i < " + fieldName + "_size; ++i) {\n" +
+            "        Raw& _raw = _" + fieldName + "[i];\n" +
             "        release_raw(_raw, freed_addr);\n" +
             "    }\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_repeated_nested_raw_release(field_name);
+            GenerateRepeatedNestedRawRelease(fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_repeated_nested_raw_release(field_name);
+            GenerateRepeatedNestedRawRelease(fieldName);
         }
     }
 }
@@ -1004,7 +1008,7 @@ void CppMsgProcessor::generate_repeated_raw_release_function(const shared_ptr<co
 void CppMsgProcessor::generate_scalar_vector_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
     string type = generate_cpptype_string(field_desc->get_type());
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string bool_vec_set = R"(
         for (uint32_t i = 0; i < set_size; ++i) {
             *(uint8_t *)(addr + OBJECT_OFFSET + i * sizeof(uint8_t)) = vec[i];
@@ -1019,40 +1023,40 @@ void CppMsgProcessor::generate_scalar_vector_set_code(const shared_ptr<const Fie
     string dst = "addr + OBJECT_OFFSET";
     string src = "&vec[0]";
     string len = "set_size * sizeof(" + type + ")";
-    string not_bool_vec_set = CppCommon::generate_memcpy_code(8, dst, len, src, len, "false");
+    string not_bool_vec_set = CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false");
 
     dst = "origin_addr + OBJECT_OFFSET";
     len = "cpy_len * sizeof(" + type + ")";
-    string not_bool_vec_reset = CppCommon::generate_memcpy_code(8, dst, len, src, len, "false");
+    string not_bool_vec_reset = CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false");
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<" + type + ">& vec);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<" + type + ">& vec)\n" +
                      "{\n";
 
-    string set_code = type == "bool" ? bool_vec_set : not_bool_vec_set;
+    string setCode = type == "bool" ? bool_vec_set : not_bool_vec_set;
     string reset_code = type == "bool" ? bool_vec_reset : not_bool_vec_reset;
-    common_vector_set_generated_code(field_desc, type, set_code, reset_code);
-    m_impl_string += "    return true;\n}\n\n";
+    common_vector_set_generated_code(field_desc, type, setCode, reset_code);
+    m_implString += "    return true;\n}\n\n";
 
     generator_size_code(field_desc);
 }
 
 void CppMsgProcessor::generate_string_vector_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<std::string>& vec);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<std::string>& vec)\n" +
                      "{\n";
 
     string dst = "str_addr + OBJECT_OFFSET";
     string src = "vec[i].c_str()";
     string vec_size = "vec[i].size()";
-    string set_code = R"(
+    string setCode = R"(
         for (uint32_t i = 0; i < set_size; ++i) {
             if (vec[i].size() > UINT32_MAX - STRING_PADDING) {
                 return false;
@@ -1063,7 +1067,7 @@ void CppMsgProcessor::generate_string_vector_set_code(const shared_ptr<const Fie
             }
             *(uint32_t *)(addr + OBJECT_OFFSET + i * sizeof(uint32_t)) = fb->calc_offset(str_addr);
 )" +
-            CppCommon::generate_memcpy_code(12, dst, vec_size, src, vec_size, "false") +
+            CppCommon::GenerateMemcpyCode(INDENT_L3, dst, vec_size, src, vec_size, "false") +
             R"(            *(uint8_t *)(str_addr + OBJECT_OFFSET + vec[i].size()) = 0;
             *(uint32_t *)str_addr = vec[i].size() + 1;
         }
@@ -1084,7 +1088,7 @@ void CppMsgProcessor::generate_string_vector_set_code(const shared_ptr<const Fie
                 }
                 *(uint32_t *)(origin_addr + OBJECT_OFFSET + i * sizeof(uint32_t)) = fb->calc_offset(str_addr);
 )" +
-                CppCommon::generate_memcpy_code(16, dst, vec_size, src, vec_size, "false") +
+                CppCommon::GenerateMemcpyCode(16, dst, vec_size, src, vec_size, "false") +
                 R"(                *(uint8_t *)(str_addr + OBJECT_OFFSET + vec[i].size()) = 0;
                 *(uint32_t *)str_addr = vec[i].size() + 1;
             } else {
@@ -1099,32 +1103,32 @@ void CppMsgProcessor::generate_string_vector_set_code(const shared_ptr<const Fie
                 }
                 uint32_t str_cpy_len = origin_str_len - 1 > vec[i].size() ? vec[i].size() : origin_str_len - 1;
 )" +
-                CppCommon::generate_memcpy_code(16, origin_dst, cpy_len, src, cpy_len, "false") +
+                CppCommon::GenerateMemcpyCode(16, origin_dst, cpy_len, src, cpy_len, "false") +
             R"(                *(uint8_t *)(origin_str_addr + str_cpy_len + OBJECT_OFFSET) = 0;
                 *(uint32_t *)origin_str_addr = str_cpy_len + 1;
             }
         }
 )";
-    common_vector_set_generated_code(field_desc, "uint32_t", set_code, reset_code);
-    m_impl_string += "    return true;\n}\n\n";
+    common_vector_set_generated_code(field_desc, "uint32_t", setCode, reset_code);
+    m_implString += "    return true;\n}\n\n";
 
     generator_size_code(field_desc);
 }
 
 void CppMsgProcessor::generate_bytes_vector_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<std::pair<uint8_t *, uint32_t>>& vec);\n";
-    m_impl_string += "bool " +  m_object_name + "::set_" + field_name +
+    m_implString += "bool " +  m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::vector<std::pair<uint8_t *, uint32_t>>& vec)\n" +
                      "{\n";
 
     string dst = "content_addr + OBJECT_OFFSET";
     string src = "vec[i].first";
     string len = "length";
-    string set_code = R"(
+    string setCode = R"(
         for (uint32_t i = 0; i < set_size; ++i) {
             if (vec[i].first == nullptr) {
                 continue;
@@ -1139,7 +1143,7 @@ void CppMsgProcessor::generate_bytes_vector_set_code(const shared_ptr<const Fiel
             }
             *(uint32_t *)content_addr = length;
 )" +
-            CppCommon::generate_memcpy_code(12, dst, len, src, len, "false") +
+            CppCommon::GenerateMemcpyCode(INDENT_L3, dst, len, src, len, "false") +
             R"(            *(uint32_t *)(addr + OBJECT_OFFSET + i * sizeof(uint32_t)) = fb->calc_offset(content_addr);
         }
 )";
@@ -1170,7 +1174,7 @@ void CppMsgProcessor::generate_bytes_vector_set_code(const shared_ptr<const Fiel
                 *(uint32_t *)new_addr = length;
                 *(uint32_t *)(origin_addr + OBJECT_OFFSET + i * sizeof(uint32_t)) = fb->calc_offset(new_addr);
 )" +
-                CppCommon::generate_memcpy_code(16, dst, len, src, len, "false") +
+                CppCommon::GenerateMemcpyCode(16, dst, len, src, len, "false") +
             R"(            } else {
                 uint32_t buffer_size = this->flowbuffer_size();
                 if (origin_content_offset > buffer_size) {
@@ -1184,33 +1188,33 @@ void CppMsgProcessor::generate_bytes_vector_set_code(const shared_ptr<const Fiel
                 uint32_t origin_length = *(uint32_t *)origin_content_addr;
                 uint32_t cpy_length = length > origin_length ? origin_length : length;
 )" +
-                CppCommon::generate_memcpy_code(16, origin_dst, origin_len, src, cpy_len, "false") +
+                CppCommon::GenerateMemcpyCode(16, origin_dst, origin_len, src, cpy_len, "false") +
                 R"(                *(uint32_t *)origin_content_addr = cpy_length;
                 if (cpy_length < origin_length) {
 )" +
-                CppCommon::generate_memset_code(20, clear_dst, clear_len, "0", clear_len, "false") +
+                CppCommon::GenerateMemsetCode(20, clear_dst, clear_len, "0", clear_len, "false") +
                 R"(                }
             }
         }
 )";
-    common_vector_set_generated_code(field_desc, "uint32_t", set_code, reset_code);
-    m_impl_string += "    return true;\n}\n\n";
+    common_vector_set_generated_code(field_desc, "uint32_t", setCode, reset_code);
+    m_implString += "    return true;\n}\n\n";
 
     generator_size_code(field_desc);
 }
 
 void CppMsgProcessor::generate_message_vector_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
-                     "(Flowbuffer *fb, const std::vector<" + variable_type + " *>& vec);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
-                     "(Flowbuffer *fb, const std::vector<" + variable_type + " *>& vec)\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
+                     "(Flowbuffer *fb, const std::vector<" + variableType + " *>& vec);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
+                     "(Flowbuffer *fb, const std::vector<" + variableType + " *>& vec)\n" +
                      "{\n";
 
-    string set_code = R"(
+    string setCode = R"(
         for (uint32_t i = 0; i < set_size; ++i) {
             if (vec[i] == nullptr) {
                 continue;
@@ -1229,8 +1233,8 @@ void CppMsgProcessor::generate_message_vector_set_code(const shared_ptr<const Fi
         }
 )";
 
-    common_vector_set_generated_code(field_desc, "uint32_t", set_code, reset_code);
-    m_impl_string += "    return true;\n}\n\n";
+    common_vector_set_generated_code(field_desc, "uint32_t", setCode, reset_code);
+    m_implString += "    return true;\n}\n\n";
 
     generator_size_code(field_desc);
 }
@@ -1242,62 +1246,62 @@ void CppMsgProcessor::generate_oneof_vector_set_code(const shared_ptr<const Fiel
 
 void CppMsgProcessor::generate_rawdata_set_code(const std::shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-        "bool set_" + field_name + "(const Raw &_raw);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" +
-        field_name + "(const Raw &_raw)\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+        "bool set_" + fieldName + "(const Raw &_raw);\n";
+    m_implString += "bool " + m_object_name + "::set_" +
+        fieldName + "(const Raw &_raw)\n" +
         "{\n" +
         generate_field_checker(field_desc, "false") +
-        "    RawData *_rawdata = &m_this.m_" + field_name + ";\n";
+        "    RawData *_rawdata = &m_this.m_" + fieldName + ";\n";
 
-    m_impl_string += "    _rawdata->flag = 0;\n";
-    m_impl_string += "\n";
-    m_impl_string += "    if (_raw.is_fd == 1) {\n";
-    m_impl_string += "        _rawdata->fd = _raw.fd;\n";
-    m_impl_string += "        _rawdata->size = _raw.size;\n";
-    m_impl_string += "        _rawdata->is_fd = _raw.is_fd;\n";
-    m_impl_string += "    } else {\n";
-    m_impl_string += "        _rawdata->len = _raw.len;\n";
-    m_impl_string += "        _rawdata->is_stream = _raw.is_stream;\n";
-    m_impl_string += "        _rawdata->is_reserved = _raw.is_reserved;\n";
-    m_impl_string += "        _rawdata->is_rendezvoused = _raw.is_rendezvoused;\n";
-    m_impl_string += "    }\n";
-    m_impl_string += "\n";
-    m_impl_string += "    if (_raw.ptr == 0 || _raw.len == 0) {\n";
-    m_impl_string += "        _rawdata->len = 0;\n";
-    m_impl_string += "        _rawdata->ptr = 0;\n";
-    m_impl_string += "    } else {\n";
-    m_impl_string += "        _rawdata->ptr = _raw.ptr;\n";
-    m_impl_string += "    }\n";
-    m_impl_string += "\n";
-    m_impl_string += "    return true;\n";
-    m_impl_string += "}\n";
+    m_implString += "    _rawdata->flag = 0;\n";
+    m_implString += "\n";
+    m_implString += "    if (_raw.is_fd == 1) {\n";
+    m_implString += "        _rawdata->fd = _raw.fd;\n";
+    m_implString += "        _rawdata->size = _raw.size;\n";
+    m_implString += "        _rawdata->is_fd = _raw.is_fd;\n";
+    m_implString += "    } else {\n";
+    m_implString += "        _rawdata->len = _raw.len;\n";
+    m_implString += "        _rawdata->is_stream = _raw.is_stream;\n";
+    m_implString += "        _rawdata->is_reserved = _raw.is_reserved;\n";
+    m_implString += "        _rawdata->is_rendezvoused = _raw.is_rendezvoused;\n";
+    m_implString += "    }\n";
+    m_implString += "\n";
+    m_implString += "    if (_raw.ptr == 0 || _raw.len == 0) {\n";
+    m_implString += "        _rawdata->len = 0;\n";
+    m_implString += "        _rawdata->ptr = 0;\n";
+    m_implString += "    } else {\n";
+    m_implString += "        _rawdata->ptr = _raw.ptr;\n";
+    m_implString += "    }\n";
+    m_implString += "\n";
+    m_implString += "    return true;\n";
+    m_implString += "}\n";
 }
 
 void CppMsgProcessor::generator_size_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "uint32_t " + field_name + "_size() const;\n";
-    m_impl_string += "uint32_t " + m_object_name + "::" + field_name + "_size() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "uint32_t " + fieldName + "_size() const;\n";
+    m_implString += "uint32_t " + m_object_name + "::" + fieldName + "_size() const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", "+ field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return 0;\n" +
                      "    }\n" +
-                     "    return *calc_addr<uint32_t *>(m_this.m_" + field_name + ");\n" +
+                     "    return *calc_addr<uint32_t *>(m_this.m_" + fieldName + ");\n" +
                      "}\n\n";
 }
 
-string CppMsgProcessor::generate_map_alloc_code(const string &store_kname,
-                                                const string &store_vname, const string &field_name) const
+string CppMsgProcessor::GenerateMapAllocCode(const string &store_kname,
+                                             const string &store_vname, const string &fieldName) const
 {
     return string("    uint32_t set_size = set_map.size();\n") +
            "    if (set_size == 0) {\n" +
@@ -1311,26 +1315,26 @@ string CppMsgProcessor::generate_map_alloc_code(const string &store_kname,
            "    if (addr == nullptr) {\n" +
            "        return false;\n" +
            "    }\n" +
-           "    this->m_this.m_" + field_name + " = fb->calc_offset(addr);\n" +
+           "    this->m_this.m_" + fieldName + " = fb->calc_offset(addr);\n" +
            "    *(uint32_t *)addr = set_size;\n";
 }
 
 void CppMsgProcessor::generate_scalar_map_scalar_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = generate_cpptype_string(map_desc->get_value_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = (value_name == "bool") ? "uint8_t" : value_name;
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + ">& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + ">& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
@@ -1346,7 +1350,7 @@ void CppMsgProcessor::generate_scalar_map_scalar_set_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_scalar_map_string_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
@@ -1355,12 +1359,12 @@ void CppMsgProcessor::generate_scalar_map_string_set_code(const shared_ptr<const
     string src = "i->second.c_str()";
     string len = "i->second.size()";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", std::string>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", std::string>& set_map)\n{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        if (i->second.size() > UINT32_MAX - STRING_PADDING) {\n" +
@@ -1377,7 +1381,7 @@ void CppMsgProcessor::generate_scalar_map_string_set_code(const shared_ptr<const
                      "        if (value_addr == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     CppCommon::generate_memcpy_code(8, dst, len, src, len, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false") +
                      "        *(uint8_t *)(value_addr + OBJECT_OFFSET + i->second.size()) = 0;\n" +
                      "        *(uint32_t *)value_addr = i->second.size() + 1;\n" +
                      "        *(" + store_kname + " *)(addr + key_offset) = i->first;\n" +
@@ -1391,7 +1395,7 @@ void CppMsgProcessor::generate_scalar_map_string_set_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_scalar_map_bytes_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
@@ -1400,12 +1404,12 @@ void CppMsgProcessor::generate_scalar_map_bytes_set_code(const shared_ptr<const 
     string src = "i->second.first";
     string len = "i->second.second";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", std::pair<uint8_t *, uint32_t>>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(Flowbuffer *fb, const std::map<" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(Flowbuffer *fb, const std::map<" +
                      key_name + ", std::pair<uint8_t *, uint32_t>>& set_map)\n{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        if (i->second.second > UINT32_MAX - OBJECT_OFFSET) {\n" +
@@ -1422,7 +1426,7 @@ void CppMsgProcessor::generate_scalar_map_bytes_set_code(const shared_ptr<const 
                      "        if (value_addr == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     CppCommon::generate_memcpy_code(8, dst, len, src, len, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false") +
                      "        *(uint32_t *)value_addr = i->second.second;\n" +
                      "        *(" + store_kname + " *)(addr + key_offset) = i->first;\n" +
                      "        *(" + store_vname + " *)(addr + value_offset) = fb->calc_offset(value_addr);\n" +
@@ -1435,20 +1439,20 @@ void CppMsgProcessor::generate_scalar_map_bytes_set_code(const shared_ptr<const 
 
 void CppMsgProcessor::generate_scalar_map_enum_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "int32_t";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + ">& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + ">& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
@@ -1464,20 +1468,20 @@ void CppMsgProcessor::generate_scalar_map_enum_set_code(const shared_ptr<const F
 
 void CppMsgProcessor::generate_scalar_map_nested_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + " *>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<" + key_name + ", " + value_name + " *>& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
@@ -1495,7 +1499,7 @@ void CppMsgProcessor::generate_scalar_map_nested_set_code(const shared_ptr<const
     generator_size_code(field_desc);
 }
 
-string CppMsgProcessor::generate_string_map_set_key_gen_code() const
+string CppMsgProcessor::GenerateStringMapSetKeyGenCode() const
 {
     string dst = "key_addr + OBJECT_OFFSET";
     string src = "i->first.c_str()";
@@ -1511,7 +1515,7 @@ string CppMsgProcessor::generate_string_map_set_key_gen_code() const
                 return false;
             }
 )" +
-            CppCommon::generate_memcpy_code(12, dst, len, src, len, "false") +
+            CppCommon::GenerateMemcpyCode(INDENT_L3, dst, len, src, len, "false") +
             R"(            *(uint8_t *)(key_addr + OBJECT_OFFSET + key_size) = 0;
             *(uint32_t *)key_addr = key_size + 1;
             key_handle = fb->calc_offset(key_addr);
@@ -1523,7 +1527,7 @@ string CppMsgProcessor::generate_string_map_set_key_gen_code() const
 
 void CppMsgProcessor::generate_string_map_scalar_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = generate_cpptype_string(map_desc->get_value_type());
     string store_kname = "handle";
@@ -1532,12 +1536,12 @@ void CppMsgProcessor::generate_string_map_scalar_set_code(const shared_ptr<const
     string src = "i->first.c_str()";
     string len = "i->first.size()";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + ">& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + ">& set_map)\n{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        if (i->first.size() > UINT32_MAX - STRING_PADDING) {\n" +
@@ -1554,7 +1558,7 @@ void CppMsgProcessor::generate_string_map_scalar_set_code(const shared_ptr<const
                      "        if (key_addr == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     CppCommon::generate_memcpy_code(8, dst, len, src, len, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false") +
                      "        *(uint8_t *)(key_addr + OBJECT_OFFSET + i->first.size()) = 0;\n" +
                      "        *(uint32_t *)key_addr = i->first.size() + 1;\n" +
                      "        *(" + store_kname + " *)(addr + key_offset) = fb->calc_offset(key_addr);\n" +
@@ -1568,19 +1572,19 @@ void CppMsgProcessor::generate_string_map_scalar_set_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_string_map_string_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string store_kname = "handle";
     string store_vname = "handle";
     string dst = "value_addr + OBJECT_OFFSET";
     string src = "i->second.c_str()";
     string len = "value_size";
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string, std::string>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string, std::string>& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        if (i->second.size() > UINT32_MAX - STRING_PADDING) {\n" +
@@ -1588,7 +1592,7 @@ void CppMsgProcessor::generate_string_map_string_set_code(const shared_ptr<const
                      "        }\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
                      "        uint32_t value_offset = key_offset + sizeof(" + store_kname + ");\n" +
-                     generate_string_map_set_key_gen_code() +
+                     GenerateStringMapSetKeyGenCode() +
                      "        uint32_t value_size = i->second.size();\n" +
                      "        uint32_t value_handle = 0;\n" +
                      "        if (i->second.size() != 0) {\n" +
@@ -1596,7 +1600,7 @@ void CppMsgProcessor::generate_string_map_string_set_code(const shared_ptr<const
                      "            if (value_addr == nullptr) {\n" +
                      "                return false;\n" +
                      "            }\n" +
-                     CppCommon::generate_memcpy_code(12, dst, len, src, len, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L3, dst, len, src, len, "false") +
                      "            *(uint32_t *)value_addr = value_size + 1;\n" +
                      "            value_handle = fb->calc_offset(value_addr);\n" +
                      "        }\n" +
@@ -1611,19 +1615,19 @@ void CppMsgProcessor::generate_string_map_string_set_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_string_map_bytes_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string store_kname = "handle";
     string store_vname = "handle";
     string dst = "value_addr + OBJECT_OFFSET";
     string src = "i->second.first";
     string len = "i->second.second";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", std::pair<uint8_t *, uint32_t>>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(Flowbuffer *fb, const std::map<std::string" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(Flowbuffer *fb, const std::map<std::string" +
                      ", std::pair<uint8_t *, uint32_t>>& set_map)\n{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        if (i->second.second > UINT32_MAX - OBJECT_OFFSET) {\n" +
@@ -1631,7 +1635,7 @@ void CppMsgProcessor::generate_string_map_bytes_set_code(const shared_ptr<const 
                      "        }\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
                      "        uint32_t value_offset = key_offset + sizeof(" + store_kname + ");\n" +
-                     generate_string_map_set_key_gen_code() +
+                     GenerateStringMapSetKeyGenCode() +
                      "        if (i->second.first == nullptr || i->second.second == 0) {\n" +
                      "            *(" + store_kname + " *)(addr + key_offset) = key_handle;\n" +
                      "            *(" + store_vname + " *)(addr + value_offset) = 0;\n" +
@@ -1641,7 +1645,7 @@ void CppMsgProcessor::generate_string_map_bytes_set_code(const shared_ptr<const 
                      "        if (value_addr == nullptr) {\n" +
                      "            return false;\n" +
                      "        }\n" +
-                     CppCommon::generate_memcpy_code(8, dst, len, src, len, "false") +
+                     CppCommon::GenerateMemcpyCode(INDENT_L2, dst, len, src, len, "false") +
                      "        *(uint32_t *)value_addr = i->second.second;\n" +
                      "        *(" + store_kname + " *)(addr + key_offset) = key_handle;\n" +
                      "        *(" + store_vname + " *)(addr + value_offset) = fb->calc_offset(value_addr);\n" +
@@ -1654,24 +1658,24 @@ void CppMsgProcessor::generate_string_map_bytes_set_code(const shared_ptr<const 
 
 void CppMsgProcessor::generate_string_map_enum_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = "handle";
     string store_vname = "int32_t";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + ">& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + ">& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
                      "        uint32_t value_offset = key_offset + sizeof(" + store_kname + ");\n" +
-                     generate_string_map_set_key_gen_code() +
+                     GenerateStringMapSetKeyGenCode() +
                      "        *(" + store_kname + " *)(addr + key_offset) = key_handle;\n" +
                      "        *(" + store_vname + " *)(addr + value_offset) = i->second;\n" +
                      "    }\n" +
@@ -1683,24 +1687,24 @@ void CppMsgProcessor::generate_string_map_enum_set_code(const shared_ptr<const F
 
 void CppMsgProcessor::generate_string_map_nested_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = "handle";
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + "*>& set_map);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName +
                      "(Flowbuffer *fb, const std::map<std::string" + ", " + value_name + "*>& set_map)\n" +
                      "{\n" +
                      generate_field_checker(field_desc, "false") +
-                     generate_map_alloc_code(store_kname, store_vname, field_name) +
+                     GenerateMapAllocCode(store_kname, store_vname, fieldName) +
                      "    uint32_t copy_cnt = 0;\n" +
                      "    for (auto i = set_map.begin(); i != set_map.end(); ++i, copy_cnt++) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + copy_cnt * element_size;\n" +
                      "        uint32_t value_offset = key_offset + sizeof(" + store_kname + ");\n" +
-                     generate_string_map_set_key_gen_code() +
+                     GenerateStringMapSetKeyGenCode() +
                      "        uint32_t value_handle = 0;\n" +
                      "        value_handle = (i->second == nullptr) ? 0 : i->second->get_self();\n" +
                      "        *(" + store_kname + " *)(addr + key_offset) = key_handle;\n" +
@@ -1714,62 +1718,62 @@ void CppMsgProcessor::generate_string_map_nested_set_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_scalar_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string type_str = generate_cpptype_string(field_desc->get_type());
     string default_str = field_desc->get_default_value();
     generate_default_param_limit(field_desc, default_str);
     default_str = field_desc->has_default() ? default_str : "0";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + type_str +
-                     " " + field_name + "() const;\n";
-    m_impl_string += type_str +
-        " " + m_object_name + "::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + type_str +
+                     " " + fieldName + "() const;\n";
+    m_implString += type_str +
+        " " + m_object_name + "::" + fieldName + "() const\n" +
         "{\n" +
         generate_field_checker(field_desc, default_str) +
-        "    return this->m_this.m_" + field_name + ";\n" +
+        "    return this->m_this.m_" + fieldName + ";\n" +
         "}\n\n";
 }
 
 void CppMsgProcessor::generate_string_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     string deprecated_attribute = generate_deprecated_attribute(field_desc);
     string defalult_s = field_desc->has_default() ? field_desc->get_default_value() : "";
     string defalult_c = (field_desc->has_default() && !field_desc->get_default_value().empty())
         ? ("(char *)\"" + field_desc->get_default_value() + "\"") : "nullptr";
 
-    m_head_string += deprecated_attribute + "std::string " + field_name + "() const;\n";
-    m_head_string += deprecated_attribute + "char *chars_" + field_name + "() const;\n";
+    m_headString += deprecated_attribute + "std::string " + fieldName + "() const;\n";
+    m_headString += deprecated_attribute + "char *chars_" + fieldName + "() const;\n";
 
-    m_impl_string += "std::string " + m_object_name + "::" + field_name + "() const\n" +
+    m_implString += "std::string " + m_object_name + "::" + fieldName + "() const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", "+ field_size + ") ||" +
-                     "is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name +" == 0 ||\n" +
-                     "        is_handle_overflow(m_this.m_" + field_name +", OBJECT_OFFSET, buffer_size) ||\n" +
-                     "        is_string_overflow(m_this.m_" + field_name +", buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") ||" +
+                     "is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName +" == 0 ||\n" +
+                     "        is_handle_overflow(m_this.m_" + fieldName +", OBJECT_OFFSET, buffer_size) ||\n" +
+                     "        is_string_overflow(m_this.m_" + fieldName +", buffer_size)) {\n" +
                      "        return \"" + defalult_s + "\";\n" +
                      "    }\n" +
-                     "    uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name +
+                     "    uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName +
                      " + OBJECT_OFFSET);\n" +
                      "    uint32_t str_size = *(uint32_t *)(str_addr - OBJECT_OFFSET);\n" +
                      "    return std::string((char *)str_addr, str_size - 1);\n" +
                      "}\n";
 
-    m_impl_string += "char *" + m_object_name + "::chars_" + field_name + "() const\n" +
+    m_implString += "char *" + m_object_name + "::chars_" + fieldName + "() const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", "+ field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name +" == 0 ||\n" +
-                     "        is_handle_overflow(m_this.m_" + field_name +", OBJECT_OFFSET, buffer_size) ||\n" +
-                     "        is_string_overflow(m_this.m_" + field_name +", buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName +" == 0 ||\n" +
+                     "        is_handle_overflow(m_this.m_" + fieldName +", OBJECT_OFFSET, buffer_size) ||\n" +
+                     "        is_string_overflow(m_this.m_" + fieldName +", buffer_size)) {\n" +
                      "        return " + defalult_c + ";\n" +
                      "    }\n" +
-                     "    uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name +
+                     "    uint8_t *str_addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName +
                      " + OBJECT_OFFSET);\n" +
                      "    return (char *)str_addr;\n" +
                      "}\n\n";
@@ -1777,92 +1781,92 @@ void CppMsgProcessor::generate_string_get_code(const shared_ptr<const FieldDesc>
 
 void CppMsgProcessor::generate_bytes_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
-    string field_handle = "m_this.m_" + field_name;
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
+    string field_handle = "m_this.m_" + fieldName;
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "void " + field_name +
-                     "(uint8_t *&" + field_name + "_content, uint32_t &" + field_name + "_length) const;\n";
-    m_impl_string += "void " + m_object_name + "::" + field_name + "(uint8_t *&" + field_name + "_content, uint32_t &" +
-                     field_name + "_length) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "void " + fieldName +
+                     "(uint8_t *&" + fieldName + "_content, uint32_t &" + fieldName + "_length) const;\n";
+    m_implString += "void " + m_object_name + "::" + fieldName + "(uint8_t *&" + fieldName + "_content, uint32_t &" +
+                     fieldName + "_length) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", "+ field_size + ") || "+
-                     "is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) ||\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") || "+
+                     "is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) ||\n" +
                      "        " + field_handle +" == 0 ||\n" +
                      "        is_handle_overflow(" + field_handle +", OBJECT_OFFSET, buffer_size) ||\n" +
                      "        is_string_overflow(" + field_handle +", buffer_size)) {\n" +
-                     "        " + field_name + "_content = nullptr;\n" +
-                     "        " + field_name + "_length = 0;\n"
+                     "        " + fieldName + "_content = nullptr;\n" +
+                     "        " + fieldName + "_length = 0;\n"
                      "        return;\n"
                      "    }\n" +
                      "    uint8_t *content_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + ");\n"
+                     fieldName + ");\n"
                      "    uint32_t bytes_size = *(uint32_t *)(content_addr);\n" +
-                     "    " + field_name + "_content = content_addr + OBJECT_OFFSET;\n" +
-                     "    " + field_name + "_length = bytes_size;\n"
+                     "    " + fieldName + "_content = content_addr + OBJECT_OFFSET;\n" +
+                     "    " + fieldName + "_length = bytes_size;\n"
                      "}\n";
 }
 
 void CppMsgProcessor::generate_enum_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
-    string prefix = CppCommon::get_enum_prefix(field_desc->get_definedname());
-    string defalult = field_desc->has_default() ? (variable_type + "::" + prefix +
-                      field_desc->get_default_value()) : (variable_type + "_MIN");
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
+    string prefix = CppCommon::GetEnumPrefix(field_desc->get_definedname());
+    string defalult = field_desc->has_default() ? (variableType + "::" + prefix +
+                      field_desc->get_default_value()) : (variableType + "_MIN");
 
-    m_head_string += generate_deprecated_attribute(field_desc) + variable_type + " " + field_name + "() const;\n";
-    m_impl_string += variable_type + " " + m_object_name +"::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + variableType + " " + fieldName + "() const;\n";
+    m_implString += variableType + " " + m_object_name +"::" + fieldName + "() const\n" +
                      "{\n" +
                      generate_field_checker(field_desc, defalult) +
-                     "    return this->m_this.m_" + field_name + ";\n" +
+                     "    return this->m_this.m_" + fieldName + ";\n" +
                      "}\n\n";
 }
 
 void CppMsgProcessor::generate_array_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     string array_size = to_string(field_desc->get_array_size());
 
-    m_head_string += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_desc->get_type()) +
-                     " " + field_name + "(uint32_t idx) const;\n";
-    m_impl_string += generate_cpptype_string(field_desc->get_type()) +
-        " " + m_object_name + "::" + field_name + "(uint32_t idx) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_desc->get_type()) +
+                     " " + fieldName + "(uint32_t idx) const;\n";
+    m_implString += generate_cpptype_string(field_desc->get_type()) +
+        " " + m_object_name + "::" + fieldName + "(uint32_t idx) const\n" +
         "{\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " +
-        field_size + ") || is_field_overflow(" + field_offset + ", "+ field_size +
+        "    if (is_field_incompatible(" + fieldOffset + ", " +
+        fieldSize + ") || is_field_overflow(" + fieldOffset + ", "+ fieldSize +
         ", flowbuffer_size()) || idx >= " + array_size + ") {\n" +
         "        return 0;\n" +
         "    }\n" +
-        "    return this->m_this.m_" + field_name + "[idx];\n" +
+        "    return this->m_this.m_" + fieldName + "[idx];\n" +
         "}\n" +
         "\n";
 }
 
 void CppMsgProcessor::generate_nested_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
-    string field_handle = "this->m_this.m_" + field_name;
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
+    string field_handle = "this->m_this.m_" + fieldName;
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + variable_type + " *" + field_name + "() const;\n";
-    m_impl_string += variable_type + " *" + m_object_name + "::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + variableType + " *" + fieldName + "() const;\n";
+    m_implString += variableType + " *" + m_object_name + "::" + fieldName + "() const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", "+ field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) ||\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", "+ fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) ||\n" +
                      "        " + field_handle + " == 0 ||\n" +
                      "        is_handle_overflow(" + field_handle + ", FLOWBUF_LAYOUT_HEADER_SIZE, buffer_size) ||\n" +
                      "        is_message_invalid(" + field_handle + ", buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
-                     "    return calc_addr<" + variable_type +" *>(" + field_handle + ");\n" +
+                     "    return calc_addr<" + variableType +" *>(" + field_handle + ");\n" +
                      "}\n\n";
 }
 
@@ -1874,100 +1878,100 @@ void CppMsgProcessor::generate_oneof_get_code(const shared_ptr<const FieldDesc>&
 void CppMsgProcessor::generate_scalar_vector_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
     string type = generate_cpptype_string(field_desc->get_type());
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + type + " " + field_name + "(uint32_t index) const;\n";
-    m_impl_string += type + " " + m_object_name +
-                     "::" + field_name + "(uint32_t index) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + type + " " + fieldName + "(uint32_t index) const;\n";
+    m_implString += type + " " + m_object_name +
+                     "::" + fieldName + "(uint32_t index) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return 0;\n" +
                      "    }\n" +
-                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    if (index >= size || is_element_overflow(this->m_this.m_" +
-                     field_name + ", sizeof(" + type + "), buffer_size, index)) {\n" +
+                     fieldName + ", sizeof(" + type + "), buffer_size, index)) {\n" +
                      "        return 0;\n" +
                      "    }\n" +
                      "\n" +
                      "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + " + OBJECT_OFFSET);\n";
+                     fieldName + " + OBJECT_OFFSET);\n";
 
     if (field_desc->get_type() == IDL_TYPE_BOOL) {
-        m_impl_string += "    return *(uint8_t *)(addr + index * sizeof(" + type + "));\n}\n\n";
+        m_implString += "    return *(uint8_t *)(addr + index * sizeof(" + type + "));\n}\n\n";
     } else {
-        m_impl_string += "    return *(" + type + " *)(addr + index * sizeof(" + type + "));\n}\n\n";
+        m_implString += "    return *(" + type + " *)(addr + index * sizeof(" + type + "));\n}\n\n";
     }
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "std::vector<" + type + "> " + field_name +"() const;\n";
-    m_impl_string += "std::vector<" + type + "> " + m_object_name +
-                     "::" + field_name +"() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "std::vector<" + type + "> " + fieldName +"() const;\n";
+    m_implString += "std::vector<" + type + "> " + m_object_name +
+                     "::" + fieldName +"() const\n" +
                      "{\n" +
                      "    std::vector<" + type + "> rst;\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t *)addr;\n" +
-                     "    if (is_element_overflow(this->m_this.m_" + field_name + ", sizeof(" + type +
+                     "    if (is_element_overflow(this->m_this.m_" + fieldName + ", sizeof(" + type +
                      "), buffer_size, size - 1)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
                      "    for (uint32_t i = 0; i < size; ++i) {\n";
 
     if (field_desc->get_type() == IDL_TYPE_BOOL) {
-        m_impl_string += "        uint8_t " + field_name +
+        m_implString += "        uint8_t " + fieldName +
                          " = *(uint8_t *)(addr + OBJECT_OFFSET + i * sizeof(uint8_t));\n";
     } else {
-        m_impl_string += "        " + type + " " + field_name +
+        m_implString += "        " + type + " " + fieldName +
                          " = *(" + type + " *)(addr + OBJECT_OFFSET + i * sizeof(" + type + "));\n";
     }
-    m_impl_string += "        rst.push_back(" + field_name + ");\n" +
+    m_implString += "        rst.push_back(" + fieldName + ");\n" +
                      "    }\n" +
                      "    return rst;\n" +
                      "}\n\n";
 }
 
-string CppMsgProcessor::vector_get_check_return(const string &field_name, const string &default_val) const
+string CppMsgProcessor::VectorGetCheckReturn(const string &fieldName, const string &default_val) const
 {
-    return "    if (this->m_this.m_" + field_name + " + OBJECT_OFFSET + index * sizeof(handle) > buffer_size) {\n" +
+    return "    if (this->m_this.m_" + fieldName + " + OBJECT_OFFSET + index * sizeof(handle) > buffer_size) {\n" +
            "        return " + default_val + ";\n" +
            "    }\n";
 }
 
 void CppMsgProcessor::generate_string_vector_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::string " +
-                     field_name + "(uint32_t index) const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) + "std::string " +
+                     fieldName + "(uint32_t index) const;\n";
 
-    m_impl_string += "std::string " + m_object_name + "::" + field_name + "(uint32_t index) const\n" +
+    m_implString += "std::string " + m_object_name + "::" + fieldName + "(uint32_t index) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return std::string(\"\");\n" +
                      "    }\n" +
                      "    uint8_t *vec_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + " + OBJECT_OFFSET);\n" +
+                     fieldName + " + OBJECT_OFFSET);\n" +
                      "    uint32_t size = *(uint32_t*)(vec_addr - OBJECT_OFFSET);\n" +
                      "    if (index >= size || is_element_overflow(this->m_this.m_" +
-                      field_name + ", sizeof(handle), buffer_size, index)) {\n" +
+                      fieldName + ", sizeof(handle), buffer_size, index)) {\n" +
                      "        return std::string(\"\");\n" +
                      "    }\n" +
                      "    handle str_offset = *(handle *)(vec_addr + index * sizeof(handle));\n" +
@@ -1984,25 +1988,25 @@ void CppMsgProcessor::generate_string_vector_get_code(const shared_ptr<const Fie
                      "    return std::string((char *)(addr + OBJECT_OFFSET), str_size - 1);\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "std::vector<std::string> " + field_name +"() const;\n";
-    m_impl_string += "std::vector<std::string> " + m_object_name + "::" + field_name +"() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "std::vector<std::string> " + fieldName +"() const;\n";
+    m_implString += "std::vector<std::string> " + m_object_name + "::" + fieldName +"() const\n" +
                      "{\n" +
                      "    std::vector<std::string> rst;\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
-                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + field_name + ");\n" +
-                     "    if (is_element_overflow(this->m_this.m_" + field_name +
+                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + fieldName + ");\n" +
+                     "    if (is_element_overflow(this->m_this.m_" + fieldName +
                      ", sizeof(handle), buffer_size, size - 1)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
                      "    uint8_t *vec_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + " + OBJECT_OFFSET);\n" +
+                     fieldName + " + OBJECT_OFFSET);\n" +
                      "    for (uint32_t index = 0; index < size; ++index) {\n" +
                      "        handle str_offset = *(handle *)(vec_addr + index * sizeof(handle));\n" +
                      "        if (str_offset == 0 || " +
@@ -2013,9 +2017,9 @@ void CppMsgProcessor::generate_string_vector_get_code(const shared_ptr<const Fie
                      "        }\n" +
                      "        uint8_t *addr = this->calc_addr<uint8_t *>(str_offset);\n" +
                      "        uint32_t str_size = *(uint32_t *)addr;\n" +
-                     "        std::string " + field_name + " = str_size == 0 ? std::string(\"\") : " +
+                     "        std::string " + fieldName + " = str_size == 0 ? std::string(\"\") : " +
                      "std::string(this->calc_addr<char *>(str_offset + OBJECT_OFFSET), str_size - 1);\n" +
-                     "        rst.push_back(" + field_name + ");\n" +
+                     "        rst.push_back(" + fieldName + ");\n" +
                      "    }\n" +
                      "    return rst;\n" +
                      "}\n\n";
@@ -2023,28 +2027,28 @@ void CppMsgProcessor::generate_string_vector_get_code(const shared_ptr<const Fie
 
 void CppMsgProcessor::generate_bytes_vector_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "const std::pair<uint8_t *, uint32_t> " +
-                     field_name + "(uint32_t index) const;\n";
-    m_impl_string += "const std::pair<uint8_t *, uint32_t> " +
-                     m_object_name + "::" + field_name + "(uint32_t index) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "const std::pair<uint8_t *, uint32_t> " +
+                     fieldName + "(uint32_t index) const;\n";
+    m_implString += "const std::pair<uint8_t *, uint32_t> " +
+                     m_object_name + "::" + fieldName + "(uint32_t index) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
                      "    std::pair<uint8_t *, uint32_t> rst = std::make_pair(nullptr, 0);\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
                      "    uint8_t *vec_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + " + OBJECT_OFFSET);\n" +
+                     fieldName + " + OBJECT_OFFSET);\n" +
                      "    uint32_t size = *(uint32_t *)(vec_addr - OBJECT_OFFSET);\n" +
                      "    if (index >= size || is_element_overflow(this->m_this.m_" +
-                     field_name + ", sizeof(handle), buffer_size, index)) {\n" +
+                     fieldName + ", sizeof(handle), buffer_size, index)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
                      "    handle bytes_offset = *(handle *)(vec_addr + index * sizeof(handle));\n" +
@@ -2060,23 +2064,23 @@ void CppMsgProcessor::generate_bytes_vector_get_code(const shared_ptr<const Fiel
                      "    return rst;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "const std::vector<std::pair<uint8_t *, uint32_t>> " +
-                     field_name + "() const;\n";
-    m_impl_string += "const std::vector<std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" +
-                     field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "const std::vector<std::pair<uint8_t *, uint32_t>> " +
+                     fieldName + "() const;\n";
+    m_implString += "const std::vector<std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" +
+                     fieldName + "() const\n" +
                      "{\n" +
                      "    std::vector<std::pair<uint8_t *, uint32_t>> vec;\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return vec;\n" +
                      "    }\n" +
                      "    uint8_t *vec_addr = this->calc_addr<uint8_t *>(this->m_this.m_" +
-                     field_name + ");\n" +
+                     fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t *)vec_addr;\n" +
-                     "    if (size == 0 || is_element_overflow(this->m_this.m_" + field_name +
+                     "    if (size == 0 || is_element_overflow(this->m_this.m_" + fieldName +
                      ", sizeof(handle), buffer_size, size - 1)) {\n" +
                      "        return vec;\n" +
                      "    }\n" +
@@ -2099,54 +2103,54 @@ void CppMsgProcessor::generate_bytes_vector_get_code(const shared_ptr<const Fiel
 
 void CppMsgProcessor::generate_message_vector_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + variable_type + " *" +
-                     field_name + "(uint32_t index) const;\n";
-    m_impl_string += variable_type + " *" + m_object_name + "::" +
-                     field_name + "(uint32_t index) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + variableType + " *" +
+                     fieldName + "(uint32_t index) const;\n";
+    m_implString += variableType + " *" + m_object_name + "::" +
+                     fieldName + "(uint32_t index) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
-                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint32_t size = *this->calc_addr<uint32_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    if (index >= size || is_element_overflow(this->m_this.m_" +
-                     field_name + ", sizeof(handle), buffer_size, index)) {\n" +
+                     fieldName + ", sizeof(handle), buffer_size, index)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    handle msg_offset = *(handle *)(addr + OBJECT_OFFSET + index * sizeof(uint32_t));\n" +
                      "    if (msg_offset == 0 || " +
                      "is_handle_overflow(msg_offset, FLOWBUF_LAYOUT_HEADER_SIZE, buffer_size) || " +
                      "is_message_invalid(msg_offset, buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
-                     "    return calc_addr<" + variable_type + "*>(msg_offset);\n" +
+                     "    return calc_addr<" + variableType + "*>(msg_offset);\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "std::vector<" + variable_type + " *> " + field_name +"() const;\n";
-    m_impl_string += "std::vector<" + variable_type + " *>" + m_object_name +
-                     "::" + field_name +"() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "std::vector<" + variableType + " *> " + fieldName +"() const;\n";
+    m_implString += "std::vector<" + variableType + " *>" + m_object_name +
+                     "::" + fieldName +"() const\n" +
                      "{\n" +
-                     "    std::vector<" + variable_type + " *> rst;\n" +
+                     "    std::vector<" + variableType + " *> rst;\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t *)(addr);\n" +
-                     "    if (is_element_overflow(this->m_this.m_" + field_name +
+                     "    if (is_element_overflow(this->m_this.m_" + fieldName +
                      ", sizeof(handle), buffer_size, size - 1)) {\n" +
                      "        return rst;\n" +
                      "    }\n" +
@@ -2158,7 +2162,7 @@ void CppMsgProcessor::generate_message_vector_get_code(const shared_ptr<const Fi
                      "            rst.push_back(nullptr);\n" +
                      "            continue;\n"
                      "        }\n" +
-                     "        rst.push_back(calc_addr<" + variable_type + "*>(msg_offset));\n" +
+                     "        rst.push_back(calc_addr<" + variableType + "*>(msg_offset));\n" +
                      "    }\n" +
                      "    return rst;\n" +
                      "}\n\n";
@@ -2171,11 +2175,11 @@ void CppMsgProcessor::generate_oneof_vector_get_code(const shared_ptr<const Fiel
 
 void CppMsgProcessor::generate_rawdata_vector_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "bool set_" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "bool set_" + fieldName +
         "(Flowbuffer *fb, const std::vector<Raw> &vec);\n";
-    m_impl_string += "bool " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) + "::set_" + field_name +
+    m_implString += "bool " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) + "::set_" + fieldName +
         "(Flowbuffer *fb, const std::vector<Raw> &vec)\n" +
         "{\n" +
         generate_field_checker(field_desc, "false") +
@@ -2188,14 +2192,14 @@ void CppMsgProcessor::generate_rawdata_vector_set_code(const shared_ptr<const Fi
         "    if (v_size > (UINT32_MAX - OBJECT_OFFSET) / sizeof(RawData)) {\n" +
         "        return false;\n" +
         "    }\n" +
-        "    if (this->m_this.m_" + field_name + " == 0) {\n" +
+        "    if (this->m_this.m_" + fieldName + " == 0) {\n" +
         "        addr = (uint8_t *)fb->fb_alloc(v_size * sizeof(RawData) + OBJECT_OFFSET);\n" +
         "        if (addr == nullptr) {\n" +
         "            return false;\n" +
         "        }\n" +
-        "        this->m_this.m_" + field_name + " = fb->calc_offset(addr);\n" +
+        "        this->m_this.m_" + fieldName + " = fb->calc_offset(addr);\n" +
         "    } else {\n" +
-        "        addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+        "        addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
         "        size = *(uint32_t *)addr;\n" +
         "        size = size > v_size ? v_size : size;\n" +
         "    }\n" +
@@ -2227,27 +2231,27 @@ void CppMsgProcessor::generate_rawdata_vector_set_code(const shared_ptr<const Fi
 
 void CppMsgProcessor::generate_rawdata_vector_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_handle = "this->m_this.m_" + field_name;
-    string msg_name = CppCommon::get_real_full_name(m_object_desc->get_fullname());
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string field_handle = "this->m_this.m_" + fieldName;
+    string msg_name = CppCommon::GetRealFullName(m_object_desc->get_fullname());
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "Raw " + field_name + "(uint32_t index) const;\n";
-    m_impl_string += "Raw " + msg_name + "::" + field_name + "(uint32_t index) const\n" + "{\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "Raw " + fieldName + "(uint32_t index) const;\n";
+    m_implString += "Raw " + msg_name + "::" + fieldName + "(uint32_t index) const\n" + "{\n" +
         "    Raw _raw;\n" +
         "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-        CppCommon::generate_memset_code(4, "&_raw", "sizeof(_raw)", "0", "sizeof(_raw)", "_raw") +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-        "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-        "        m_this.m_" + field_name + " == 0 ||\n" +
-        "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+        CppCommon::GenerateMemsetCode(INDENT_L1, "&_raw", "sizeof(_raw)", "0", "sizeof(_raw)", "_raw") +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+        "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+        "        m_this.m_" + fieldName + " == 0 ||\n" +
+        "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
         "        return _raw;\n" +
         "    }\n" +
         "    uint8_t *addr = this->calc_addr<uint8_t *>(" + field_handle + ");\n" +
         "    uint32_t size = *(uint32_t *)addr;\n" +
         "    if (index >= size || is_element_overflow(this->m_this.m_" +
-        field_name + ", sizeof(Raw), buffer_size, index)) {\n" +
+        fieldName + ", sizeof(Raw), buffer_size, index)) {\n" +
         "        return _raw;\n" +
         "    }\n" +
         "    RawData *_rawdata = (RawData *)(addr + OBJECT_OFFSET + index * sizeof(RawData));\n" +
@@ -2264,19 +2268,19 @@ void CppMsgProcessor::generate_rawdata_vector_get_code(const shared_ptr<const Fi
         "    return _raw;\n" +
         "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::vector<Raw> " + field_name + "() const;\n";
-    m_impl_string += "std::vector<Raw> " + msg_name + "::" + field_name + "() const\n" + "{\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::vector<Raw> " + fieldName + "() const;\n";
+    m_implString += "std::vector<Raw> " + msg_name + "::" + fieldName + "() const\n" + "{\n" +
         "    std::vector<Raw> rst;\n" +
         "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-        "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-        "        m_this.m_" + field_name + " == 0 ||\n" +
-        "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+        "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+        "        m_this.m_" + fieldName + " == 0 ||\n" +
+        "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
         "        return rst;\n" +
         "    }\n" +
-        "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+        "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
         "    uint32_t size = *(uint32_t *)addr;\n" +
-        "    if (is_element_overflow(this->m_this.m_" + field_name + ", sizeof(Raw), buffer_size, size - 1)) {\n" +
+        "    if (is_element_overflow(this->m_this.m_" + fieldName + ", sizeof(Raw), buffer_size, size - 1)) {\n" +
         "        return rst;\n" +
         "    }\n" +
         "    RawData *_rawdata = (RawData *)(addr + OBJECT_OFFSET);\n" +
@@ -2304,21 +2308,21 @@ void CppMsgProcessor::generate_rawdata_vector_get_code(const shared_ptr<const Fi
 
 void CppMsgProcessor::generate_rawdata_get_code(const std::shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "Raw " + field_name + "();\n";
-    m_impl_string += "Raw " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) + "::" +
-        field_name + "()\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "Raw " + fieldName + "();\n";
+    m_implString += "Raw " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) + "::" +
+        fieldName + "()\n" +
         "{\n" +
         "    Raw _raw;\n" +
         "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-        "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size)) {\n" +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+        "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size)) {\n" +
         "        return _raw;\n" +
         "    }\n" +
-        "    RawData *_rawdata = &m_this.m_" + field_name + ";\n" +
+        "    RawData *_rawdata = &m_this.m_" + fieldName + ";\n" +
         "    if (_rawdata->ptr == 0 || _rawdata->is_serialized == 0) {\n" +
         "        _raw.ptr = _rawdata->ptr;\n" +
         "    } else {\n" +
@@ -2336,22 +2340,22 @@ void CppMsgProcessor::generate_rawdata_get_code(const std::shared_ptr<const Fiel
 }
 
 string CppMsgProcessor::generate_common_scalar_map_get_code(const std::shared_ptr<const FieldDesc>& field_desc,
-    const string &field_name, const string &store_kname, const string &store_vname, const string &key_name) const
+    const string &fieldName, const string &store_kname, const string &store_vname, const string &key_name) const
 {
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     return string() + "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-           "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-           "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-           "        m_this.m_" + field_name + " == 0 ||\n" +
-           "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+           "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+           "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+           "        m_this.m_" + fieldName + " == 0 ||\n" +
+           "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
            "        return get_map;\n" +
            "    }\n" +
            "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-           "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+           "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
            "    uint32_t size = *(uint32_t*)addr;\n" +
            "    if (is_element_overflow(this->m_this.m_" +
-           field_name + ", element_size, buffer_size, size - 1)) {\n" +
+           fieldName + ", element_size, buffer_size, size - 1)) {\n" +
            "        return get_map;\n" +
            "    }\n" +
            "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2362,31 +2366,31 @@ string CppMsgProcessor::generate_common_scalar_map_get_code(const std::shared_pt
 
 void CppMsgProcessor::generate_scalar_map_scalar_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = generate_cpptype_string(map_desc->get_value_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = (value_name == "bool") ? "uint8_t" : value_name;
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " " + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " " + fieldName +
                      "(" + key_name +" key) const;\n";
-    m_impl_string += value_name + " " + m_object_name + "::" + field_name + "(" + key_name + " key) const\n" +
+    m_implString += value_name + " " + m_object_name + "::" + fieldName + "(" + key_name + " key) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return 0;\n" +
                      "    }\n" +
                      "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t*)addr;\n" +
                      "    if (is_element_overflow(this->m_this.m_" +
-                     field_name + ", element_size, buffer_size, size - 1)) {\n" +
+                     fieldName + ", element_size, buffer_size, size - 1)) {\n" +
                      "        return 0;\n" +
                      "    }\n" +
                      "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2399,13 +2403,13 @@ void CppMsgProcessor::generate_scalar_map_scalar_get_code(const shared_ptr<const
                      "    return 0;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<" + key_name + ", " + value_name +
-                     "> " + field_name +"() const;\n";
-    m_impl_string += "std::map<" + key_name + ", " + value_name + "> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<" + key_name + ", " + value_name +
+                     "> " + fieldName +"() const;\n";
+    m_implString += "std::map<" + key_name + ", " + value_name + "> " + m_object_name + "::" + fieldName +
                      "() const\n"
                      "{\n" +
                      "    std::map<" + key_name + ", " + value_name + "> get_map;\n" +
-                     generate_common_scalar_map_get_code(field_desc, field_name, store_kname, store_vname, key_name) +
+                     generate_common_scalar_map_get_code(field_desc, fieldName, store_kname, store_vname, key_name) +
                      "        " + value_name + " value = *(" + value_name + " *)(addr + value_offset);\n" +
                      "        get_map.insert(std::make_pair(key, value));\n" +
                      "    }\n" +
@@ -2415,30 +2419,30 @@ void CppMsgProcessor::generate_scalar_map_scalar_get_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_scalar_map_string_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::string " + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::string " + fieldName +
                      "(" + key_name +" key) const;\n";
-    m_impl_string += "std::string " + m_object_name + "::" + field_name + "(" + key_name + " key) const\n" +
+    m_implString += "std::string " + m_object_name + "::" + fieldName + "(" + key_name + " key) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return std::string(\"\");\n" +
                      "    }\n" +
                      "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t*)addr;\n" +
                      "    if (is_element_overflow(this->m_this.m_" +
-                     field_name + ", element_size, buffer_size, size - 1)) {\n" +
+                     fieldName + ", element_size, buffer_size, size - 1)) {\n" +
                      "        return std::string(\"\");\n" +
                      "    }\n" +
                      "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2462,12 +2466,12 @@ void CppMsgProcessor::generate_scalar_map_string_get_code(const shared_ptr<const
                      "    return std::string(\"\");\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<" + key_name + ", std::string> " +
-                     field_name +"() const;\n";
-    m_impl_string += "std::map<" + key_name + ", std::string> " + m_object_name + "::" + field_name + "() const\n"
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<" + key_name + ", std::string> " +
+                     fieldName +"() const;\n";
+    m_implString += "std::map<" + key_name + ", std::string> " + m_object_name + "::" + fieldName + "() const\n"
                      "{\n" +
                      "    std::map<" + key_name + ", std::string> get_map;\n" +
-                     generate_common_scalar_map_get_code(field_desc, field_name, store_kname, store_vname, key_name) +
+                     generate_common_scalar_map_get_code(field_desc, fieldName, store_kname, store_vname, key_name) +
                      "        handle str_offset = *(handle *)(addr + value_offset);\n" +
                      "        if (str_offset == 0 || " +
                      "is_handle_overflow(str_offset, OBJECT_OFFSET, buffer_size) || " +
@@ -2489,34 +2493,34 @@ void CppMsgProcessor::generate_scalar_map_string_get_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_scalar_map_bytes_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::pair<uint8_t *, uint32_t> " +
-                     field_name + "(" + key_name + " key) const;\n";
-    m_impl_string += "std::pair<uint8_t *, uint32_t> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::pair<uint8_t *, uint32_t> " +
+                     fieldName + "(" + key_name + " key) const;\n";
+    m_implString += "std::pair<uint8_t *, uint32_t> " + m_object_name + "::" + fieldName +
                      "(" + key_name + " key) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return std::make_pair(nullptr, 0);\n" +
                      "    }\n" +
                      "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t*)addr;\n" +
                      "    if (is_element_overflow(this->m_this.m_" +
-                     field_name + ", element_size, buffer_size, size - 1)) {\n" +
+                     fieldName + ", element_size, buffer_size, size - 1)) {\n" +
                      "        return std::make_pair(nullptr, 0);\n" +
                      "    }\n" +
-                     "    for (uint32_t i = 0; i < this->" + field_name + "_size(); ++i) {\n" +
+                     "    for (uint32_t i = 0; i < this->" + fieldName + "_size(); ++i) {\n" +
                      "        uint32_t key_offset = OBJECT_OFFSET + i * element_size;\n" +
                      "        uint32_t value_offset = key_offset + sizeof(" + store_kname + ");\n" +
                      "        if (*(" + store_kname + " *)(addr + key_offset) == key) {\n" +
@@ -2535,13 +2539,13 @@ void CppMsgProcessor::generate_scalar_map_bytes_get_code(const shared_ptr<const 
                      "    return std::make_pair(nullptr, 0);\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
-                     ", std::pair<uint8_t *, uint32_t>> " + field_name +"() const;\n";
-    m_impl_string += "std::map<" + key_name + ", std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
+                     ", std::pair<uint8_t *, uint32_t>> " + fieldName +"() const;\n";
+    m_implString += "std::map<" + key_name + ", std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" + fieldName +
                      "() const\n" +
                      "{\n" +
                      "    std::map<" + key_name + ", std::pair<uint8_t *, uint32_t>> get_map;\n" +
-                     generate_common_scalar_map_get_code(field_desc, field_name, store_kname, store_vname, key_name) +
+                     generate_common_scalar_map_get_code(field_desc, fieldName, store_kname, store_vname, key_name) +
                      "        handle content_offset = *(handle *)(addr + value_offset);\n" +
                      "        if (content_offset == 0 || " +
                      "is_handle_overflow(content_offset, OBJECT_OFFSET, buffer_size) || " +
@@ -2560,31 +2564,31 @@ void CppMsgProcessor::generate_scalar_map_bytes_get_code(const shared_ptr<const 
 
 void CppMsgProcessor::generate_scalar_map_enum_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "int32_t";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " " +
-                     field_name + "(" + key_name +" key) const;\n";
-    m_impl_string += value_name + " " + m_object_name + "::" + field_name + "(" + key_name + " key) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " " +
+                     fieldName + "(" + key_name +" key) const;\n";
+    m_implString += value_name + " " + m_object_name + "::" + fieldName + "(" + key_name + " key) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return " + value_name + "_MIN;\n" +
                      "    }\n" +
                      "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t*)addr;\n" +
                      "    if (is_element_overflow(this->m_this.m_" +
-                     field_name + ", element_size, buffer_size, size - 1)) {\n" +
+                     fieldName + ", element_size, buffer_size, size - 1)) {\n" +
                      "        return " + value_name + "_MIN;\n" +
                      "    }\n" +
                      "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2597,13 +2601,13 @@ void CppMsgProcessor::generate_scalar_map_enum_get_code(const shared_ptr<const F
                      "    return " + value_name + "_MIN;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
-                     ", " + value_name + "> " + field_name +"() const;\n";
-    m_impl_string += "std::map<" + key_name + ", " + value_name + "> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
+                     ", " + value_name + "> " + fieldName +"() const;\n";
+    m_implString += "std::map<" + key_name + ", " + value_name + "> " + m_object_name + "::" + fieldName +
                      "() const\n" +
                      "{\n" +
                      "    std::map<" + key_name + ", " + value_name + "> get_map;\n" +
-                     generate_common_scalar_map_get_code(field_desc, field_name, store_kname, store_vname, key_name) +
+                     generate_common_scalar_map_get_code(field_desc, fieldName, store_kname, store_vname, key_name) +
                      "        " + value_name + " value = *(" + value_name + " *)(addr + value_offset);\n" +
                      "        get_map.insert(std::make_pair(key, value));\n" +
                      "    }\n" +
@@ -2613,31 +2617,31 @@ void CppMsgProcessor::generate_scalar_map_enum_get_code(const shared_ptr<const F
 
 void CppMsgProcessor::generate_scalar_map_nested_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string key_name = generate_cpptype_string(map_desc->get_key_type());
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = (key_name == "bool") ? "uint8_t" : key_name;
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " *" +
-                     field_name + "(" + key_name +" key) const;\n";
-    m_impl_string += value_name + " *" + m_object_name + "::" + field_name + "(" + key_name + " key) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " *" +
+                     fieldName + "(" + key_name +" key) const;\n";
+    m_implString += value_name + " *" + m_object_name + "::" + fieldName + "(" + key_name + " key) const\n" +
                      "{\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-                     "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-                     "        m_this.m_" + field_name + " == 0 ||\n" +
-                     "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+                     "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+                     "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+                     "        m_this.m_" + fieldName + " == 0 ||\n" +
+                     "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
                      "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+                     "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
                      "    uint32_t size = *(uint32_t*)addr;\n" +
                      "    if (is_element_overflow(this->m_this.m_" +
-                     field_name + ", element_size, buffer_size, size - 1)) {\n" +
+                     fieldName + ", element_size, buffer_size, size - 1)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
                      "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2655,13 +2659,13 @@ void CppMsgProcessor::generate_scalar_map_nested_get_code(const shared_ptr<const
                      "    }\n" +
                      "    return nullptr;\n}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
-                     ", " + value_name + " *> " + field_name +"() const;\n";
-    m_impl_string += "std::map<" + key_name + ", " + value_name + " *> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<" + key_name +
+                     ", " + value_name + " *> " + fieldName +"() const;\n";
+    m_implString += "std::map<" + key_name + ", " + value_name + " *> " + m_object_name + "::" + fieldName +
                      "() const\n" +
                      "{\n" +
                      "    std::map<" + key_name + ", " + value_name + " *> get_map;\n" +
-                     generate_common_scalar_map_get_code(field_desc, field_name, store_kname, store_vname, key_name) +
+                     generate_common_scalar_map_get_code(field_desc, fieldName, store_kname, store_vname, key_name) +
                      "        handle value_obj_offset = *(handle *)(addr + value_offset);\n" +
                      "        if (value_obj_offset == 0 || " +
                      "is_handle_overflow(value_obj_offset, OBJECT_OFFSET, buffer_size) || " +
@@ -2677,22 +2681,22 @@ void CppMsgProcessor::generate_scalar_map_nested_get_code(const shared_ptr<const
 }
 
 string CppMsgProcessor::generate_string_map_get_key_gen_code(const shared_ptr<const FieldDesc>& field_desc,
-    const string &field_name, const string &default_val, const string &store_kname, const string &store_vname) const
+    const string &fieldName, const string &default_val, const string &store_kname, const string &store_vname) const
 {
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
     string code = string() + "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-        "    if (is_field_incompatible(" + field_offset + ", " + field_size + ") || " +
-        "is_field_overflow(" + field_offset + ", " + field_size + ", buffer_size) ||\n" +
-        "        m_this.m_" + field_name + " == 0 ||\n" +
-        "        is_handle_overflow(this->m_this.m_" + field_name + ", OBJECT_OFFSET, buffer_size)) {\n" +
+        "    if (is_field_incompatible(" + fieldOffset + ", " + fieldSize + ") || " +
+        "is_field_overflow(" + fieldOffset + ", " + fieldSize + ", buffer_size) ||\n" +
+        "        m_this.m_" + fieldName + " == 0 ||\n" +
+        "        is_handle_overflow(this->m_this.m_" + fieldName + ", OBJECT_OFFSET, buffer_size)) {\n" +
         "        return " + default_val + ";\n" +
         "    }\n" +
         "    uint32_t element_size = sizeof(" + store_kname + ") + sizeof(" + store_vname + ");\n" +
-        "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + field_name + ");\n" +
+        "    uint8_t *addr = this->calc_addr<uint8_t *>(this->m_this.m_" + fieldName + ");\n" +
         "    uint32_t size = *(uint32_t*)addr;\n" +
         "    if (is_element_overflow(this->m_this.m_" +
-        field_name + ", element_size, buffer_size, size - 1)) {\n" +
+        fieldName + ", element_size, buffer_size, size - 1)) {\n" +
         "        return " + default_val + ";\n" +
         "    }\n" +
         "    for (uint32_t i = 0; i < size; ++i) {\n" +
@@ -2714,17 +2718,17 @@ string CppMsgProcessor::generate_string_map_get_key_gen_code(const shared_ptr<co
 
 void CppMsgProcessor::generate_string_map_scalar_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = generate_cpptype_string(map_desc->get_value_type());
     string store_kname = "handle";
     string store_vname = (value_name == "bool") ? "uint8_t" : value_name;
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " " + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " " + fieldName +
                      "(std::string key) const;\n";
-    m_impl_string += value_name + " " + m_object_name + "::" + field_name + "(std::string key) const\n" +
+    m_implString += value_name + " " + m_object_name + "::" + fieldName + "(std::string key) const\n" +
                      "{\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "0", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "0", store_kname, store_vname) +
                      "        if (key_str == key) {\n" +
                      "            return *(" + value_name + " *)(addr + value_offset);\n" +
                      "        }\n" +
@@ -2732,12 +2736,12 @@ void CppMsgProcessor::generate_string_map_scalar_get_code(const shared_ptr<const
                      "    return 0;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<std::string, " + value_name +
-                     "> " + field_name +"() const;\n";
-    m_impl_string += "std::map<std::string, " + value_name + "> " + m_object_name + "::" + field_name + "() const\n"
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<std::string, " + value_name +
+                     "> " + fieldName +"() const;\n";
+    m_implString += "std::map<std::string, " + value_name + "> " + m_object_name + "::" + fieldName + "() const\n"
                      "{\n" +
                      "    std::map<std::string, " + value_name + "> get_map;\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "get_map", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "get_map", store_kname, store_vname) +
                      "        " + value_name + " value = *(" + value_name + " *)(addr + value_offset);\n" +
                      "        get_map.insert(std::make_pair(key_str, value));\n" +
                      "    }\n" +
@@ -2747,15 +2751,15 @@ void CppMsgProcessor::generate_string_map_scalar_get_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_string_map_string_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string store_kname = "handle";
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::string " + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::string " + fieldName +
                      "(std::string key) const;\n";
-    m_impl_string += "std::string " + m_object_name + "::" + field_name + "(std::string key) const\n" +
+    m_implString += "std::string " + m_object_name + "::" + fieldName + "(std::string key) const\n" +
                      "{\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "std::string(\"\")",
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "std::string(\"\")",
                                                           store_kname, store_vname) +
                      "        if (key_str == key) {\n" +
                      "            handle value_str_offset = *(handle *)(addr + value_offset);\n" +
@@ -2772,12 +2776,12 @@ void CppMsgProcessor::generate_string_map_string_get_code(const shared_ptr<const
                      "    return std::string(\"\");\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<std::string, std::string>" +
-                     field_name + "() const;\n";
-    m_impl_string += "std::map<std::string, std::string> " + m_object_name + "::" + field_name + "() const\n"
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<std::string, std::string>" +
+                     fieldName + "() const;\n";
+    m_implString += "std::map<std::string, std::string> " + m_object_name + "::" + fieldName + "() const\n"
                      "{\n" +
                      "    std::map<std::string, std::string> get_map;\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "get_map", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "get_map", store_kname, store_vname) +
                      "        handle value_str_offset = *(handle *)(addr + value_offset);\n" +
                      "        if (value_str_offset == 0 || " +
                      "is_handle_overflow(value_str_offset, OBJECT_OFFSET, buffer_size) || " +
@@ -2796,16 +2800,16 @@ void CppMsgProcessor::generate_string_map_string_get_code(const shared_ptr<const
 
 void CppMsgProcessor::generate_string_map_bytes_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     string store_kname = "handle";
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::pair<uint8_t *, uint32_t> " +
-                     field_name + "(std::string key) const;\n";
-    m_impl_string += "std::pair<uint8_t *, uint32_t> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::pair<uint8_t *, uint32_t> " +
+                     fieldName + "(std::string key) const;\n";
+    m_implString += "std::pair<uint8_t *, uint32_t> " + m_object_name + "::" + fieldName +
                      "(std::string key) const\n" +
                      "{\n" +
-    generate_string_map_get_key_gen_code(field_desc, field_name, "std::make_pair(nullptr, 0)",
+    generate_string_map_get_key_gen_code(field_desc, fieldName, "std::make_pair(nullptr, 0)",
         store_kname, store_vname) +
                      "        if (key_str == key) {\n" +
                      "            handle content_offset = *(handle *)(addr + value_offset);\n" +
@@ -2823,13 +2827,13 @@ void CppMsgProcessor::generate_string_map_bytes_get_code(const shared_ptr<const 
                      "    return std::make_pair(nullptr, 0);\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<std::string" +
-                     ", std::pair<uint8_t *, uint32_t>> " + field_name +"() const;\n";
-    m_impl_string += "std::map<std::string, std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" + field_name +
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<std::string" +
+                     ", std::pair<uint8_t *, uint32_t>> " + fieldName +"() const;\n";
+    m_implString += "std::map<std::string, std::pair<uint8_t *, uint32_t>> " + m_object_name + "::" + fieldName +
                      "() const\n"
                      "{\n" +
                      "    std::map<std::string, std::pair<uint8_t *, uint32_t>> get_map;\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "get_map", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "get_map", store_kname, store_vname) +
                      "        handle content_offset = *(handle *)(addr + value_offset);\n" +
                      "        if (content_offset == 0 || " +
                      "is_handle_overflow(content_offset, OBJECT_OFFSET, buffer_size) || " +
@@ -2848,17 +2852,17 @@ void CppMsgProcessor::generate_string_map_bytes_get_code(const shared_ptr<const 
 
 void CppMsgProcessor::generate_string_map_enum_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = "handle";
     string store_vname = "int32_t";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " " +
-                     field_name + "(std::string key) const;\n";
-    m_impl_string += value_name + " " + m_object_name + "::" + field_name + "(std::string key) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " " +
+                     fieldName + "(std::string key) const;\n";
+    m_implString += value_name + " " + m_object_name + "::" + fieldName + "(std::string key) const\n" +
                      "{\n" +
-    generate_string_map_get_key_gen_code(field_desc, field_name, " " + value_name + "_MIN",
+    generate_string_map_get_key_gen_code(field_desc, fieldName, " " + value_name + "_MIN",
         store_kname, store_vname) +
                      "        if (key_str == key) {\n" +
                      "            return *(" + value_name + " *)(addr + value_offset);\n" +
@@ -2867,12 +2871,12 @@ void CppMsgProcessor::generate_string_map_enum_get_code(const shared_ptr<const F
                      "    return " + value_name + "_MIN;\n" +
                      "}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<std::string, " + value_name + ">"+
-                     field_name + "() const;\n";
-    m_impl_string += "std::map<std::string, " + value_name + "> " + m_object_name + "::" + field_name + "() const\n"
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<std::string, " + value_name + ">"+
+                     fieldName + "() const;\n";
+    m_implString += "std::map<std::string, " + value_name + "> " + m_object_name + "::" + fieldName + "() const\n"
                      "{\n" +
                      "    std::map<std::string, " + value_name + " > get_map;\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "get_map", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "get_map", store_kname, store_vname) +
                      "        " + value_name + " value = *(" + value_name + " *)(addr + value_offset);\n" +
                      "        get_map.insert(std::make_pair(key_str, value));\n" +
                      "    }\n" +
@@ -2882,17 +2886,17 @@ void CppMsgProcessor::generate_string_map_enum_get_code(const shared_ptr<const F
 
 void CppMsgProcessor::generate_string_map_nested_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     std::shared_ptr<MapDesc> map_desc = field_desc->get_submap_desc();
     string value_name = CppCommon::get_variable_type(map_desc);
     string store_kname = "handle";
     string store_vname = "handle";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + value_name + " *" +
-                     field_name + "(std::string key) const;\n";
-    m_impl_string += value_name + " *" + m_object_name + "::" + field_name + "(std::string key) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + value_name + " *" +
+                     fieldName + "(std::string key) const;\n";
+    m_implString += value_name + " *" + m_object_name + "::" + fieldName + "(std::string key) const\n" +
                      "{\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "nullptr", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "nullptr", store_kname, store_vname) +
                      "        if (key_str == key) {\n" +
                      "            handle value_obj_offset = *(handle *)(addr + value_offset);\n" +
                      "            if (value_obj_offset == 0 || " +
@@ -2905,12 +2909,12 @@ void CppMsgProcessor::generate_string_map_nested_get_code(const shared_ptr<const
                      "    }\n" +
                      "    return nullptr;\n}\n\n";
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "std::map<std::string" +
-                     ", " + value_name + " *> " + field_name +"() const;\n";
-    m_impl_string += "std::map<std::string, " + value_name + " *> " + m_object_name + "::" + field_name + "() const\n"
+    m_headString += generate_deprecated_attribute(field_desc) + "std::map<std::string" +
+                     ", " + value_name + " *> " + fieldName +"() const;\n";
+    m_implString += "std::map<std::string, " + value_name + " *> " + m_object_name + "::" + fieldName + "() const\n"
                      "{\n" +
                      "    std::map<std::string, " + value_name + " *> get_map;\n" +
-                     generate_string_map_get_key_gen_code(field_desc, field_name, "get_map", store_kname, store_vname) +
+                     generate_string_map_get_key_gen_code(field_desc, fieldName, "get_map", store_kname, store_vname) +
                      "            handle value_obj_offset = *(handle *)(addr + value_offset);\n" +
                      "            if (value_obj_offset == 0 || " +
                      "is_handle_overflow(value_obj_offset, OBJECT_OFFSET, buffer_size) || " +

@@ -48,7 +48,7 @@ public:
         }
     virtual ~FlowBufProcessor() {};
 
-    virtual bool generate_code() = 0;
+    virtual bool GenerateCode() = 0;
     std::string get_code() const
     {
         return m_code_str;

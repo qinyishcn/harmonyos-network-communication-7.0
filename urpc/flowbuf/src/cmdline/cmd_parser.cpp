@@ -251,17 +251,14 @@ bool CmdParser::check_file_exists()
             cout << "Error: file[" + file_path + "] path too long" << endl;
             return false;
         }
-        auto path = realpath(file_path.c_str(), nullptr);
-        if (path == nullptr) {
+        char path[PATH_MAX] = {0};
+        if (realpath(file_path.c_str(), path) == nullptr) {
             cout << "Error: canonical file[" + file_path + "] failed" << endl;
             return false;
         }
 #endif
 
         ifstream file_stream(path);
-#ifndef _WIN32
-        free(path);
-#endif
         if (!file_stream.is_open()) {
             cout << "Error: file[" + file_path + "] open failed" << endl;
             return false;

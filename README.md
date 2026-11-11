@@ -943,5 +943,5 @@ ohos_executable("urpc_test_client") {
 3. 编译工具需要添加能力, `developtools/syscap_codec/include/codec_config/syscap_define.h` 中，按照格式添加能力(需要定义枚举) `SystemCapability.Collaboration.RemoteCommunication`
 
 #### 相关仓
-- [**远场通信服务**](https://gitcode.com/harmonyos-sdk-for-openharmony/communication_network_communication)
+- **远场通信服务**（相关仓）
 

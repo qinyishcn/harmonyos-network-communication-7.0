@@ -80,29 +80,35 @@
 #define SET_INFO_EVENTS_TO_COLLECT(handle, name) \
     (handle).name = NapiUtils::GetBooleanProperty(env, infoToCollectNapi, #name)
 
-#define DEFINE_CLASS_PTR_NAPI_PARSER(className)                                                               \
-    struct className##NapiParser : TsToCppNapiParserForFetchContext<std::shared_ptr<className>> {             \
-        explicit className##NapiParser(std::shared_ptr<className> &t, std::shared_ptr<FetchContext> &context) \
+#define DEFINE_CLASS_PTR_NAPI_PARSER(className, parserName)                                                   \
+    struct parserName : TsToCppNapiParserForFetchContext<std::shared_ptr<className>> {                        \
+        explicit parserName(std::shared_ptr<className> &t, std::shared_ptr<FetchContext> &context)            \
             : TsToCppNapiParserForFetchContext<std::shared_ptr<className>>(t, context)                        \
         {                                                                                                     \
         }                                                                                                     \
         uint32_t Parse(napi_env env, napi_value arg) override;                                                \
-        ~className##NapiParser() override = default;                                                          \
+        ~parserName() override = default;                                                                     \
     }
 
-#define DEFINE_CLASS_NAPI_PARSER(className)                                                  \
-    struct className##NapiParser : public TsToCppNapiParserForFetchContext<className> {      \
-        explicit className##NapiParser(className &t, std::shared_ptr<FetchContext> &context) \
-            : TsToCppNapiParserForFetchContext<className>(t, context)                        \
-        {                                                                                    \
-        }                                                                                    \
-        uint32_t Parse(napi_env env, napi_value arg) override;                               \
-        ~className##NapiParser() override = default;                                         \
+#define DEFINE_CLASS_NAPI_PARSER(className, parserName)                                       \
+    struct parserName : public TsToCppNapiParserForFetchContext<className> {                  \
+        explicit parserName(className &t, std::shared_ptr<FetchContext> &context)             \
+            : TsToCppNapiParserForFetchContext<className>(t, context)                         \
+        {                                                                                     \
+        }                                                                                     \
+        uint32_t Parse(napi_env env, napi_value arg) override;                                \
+        ~parserName() override = default;                                                     \
     }
 
-#define DEFINE_CLASS_NAPI_PARSER_RENAME(oldName, className) \
-    using className = oldName;                              \
-    DEFINE_CLASS_NAPI_PARSER(className)
+#define DEFINE_CLASS_NAPI_PARSER_RENAME(className, parserName)                             \
+    struct parserName : public TsToCppNapiParserForFetchContext<className> {               \
+        explicit parserName(className &t, std::shared_ptr<FetchContext> &context)          \
+            : TsToCppNapiParserForFetchContext<className>(t, context)                      \
+        {                                                                                  \
+        }                                                                                  \
+        uint32_t Parse(napi_env env, napi_value arg) override;                             \
+        ~parserName() override = default;                                                  \
+    }
 
 #define ROOT_PARSE_TO_CPP_CALL_WRAPPER(env, napiValue, propertyName, parserName, cppFiled) \
     do {                                                                                   \
@@ -152,48 +158,57 @@ template <typename CppClass> struct TsToCppNapiParserForFetchContext : TsToCppNa
     std::shared_ptr<FetchContext> &fetchContext;
 };
 
-DEFINE_CLASS_NAPI_PARSER(Url);
-DEFINE_CLASS_NAPI_PARSER(TlsOption);
-DEFINE_CLASS_NAPI_PARSER(MultipartFormFieldValue);
-DEFINE_CLASS_NAPI_PARSER(RequestCookies);
-DEFINE_CLASS_NAPI_PARSER(Configuration);
-DEFINE_CLASS_NAPI_PARSER(TransferConfiguration);
-DEFINE_CLASS_NAPI_PARSER(TracingConfiguration);
-DEFINE_CLASS_NAPI_PARSER(ProxyConfiguration);
-DEFINE_CLASS_NAPI_PARSER(DnsConfiguration);
-DEFINE_CLASS_NAPI_PARSER(SecurityConfiguration);
-DEFINE_CLASS_NAPI_PARSER(TransferRange);
-DEFINE_CLASS_NAPI_PARSER(PausePolicy);
-DEFINE_CLASS_NAPI_PARSER(Timeout);
-DEFINE_CLASS_NAPI_PARSER(WebProxy);
-DEFINE_CLASS_NAPI_PARSER(ProxyType);
-DEFINE_CLASS_NAPI_PARSER(FormFieldFileValue);
-DEFINE_CLASS_NAPI_PARSER(FileContent);
-DEFINE_CLASS_NAPI_PARSER(AuthenticationType);
-DEFINE_CLASS_NAPI_PARSER(Credential);
-DEFINE_CLASS_NAPI_PARSER(ServerAuthentication);
-DEFINE_CLASS_NAPI_PARSER(CertificateAuthority);
-DEFINE_CLASS_NAPI_PARSER(ClientCertificate);
-DEFINE_CLASS_NAPI_PARSER(DnsOverHttps);
-DEFINE_CLASS_NAPI_PARSER(Exclusions);
-DEFINE_CLASS_NAPI_PARSER(ProxyTunnelMode);
-DEFINE_CLASS_NAPI_PARSER(TcpConfiguration);
+DEFINE_CLASS_NAPI_PARSER(Url, UrlNapiParser);
+DEFINE_CLASS_NAPI_PARSER(TlsOption, TlsOptionNapiParser);
+DEFINE_CLASS_NAPI_PARSER(MultipartFormFieldValue, MultipartFormFieldValueNapiParser);
+DEFINE_CLASS_NAPI_PARSER(RequestCookies, RequestCookiesNapiParser);
+DEFINE_CLASS_NAPI_PARSER(Configuration, ConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(TransferConfiguration, TransferConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(TracingConfiguration, TracingConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(ProxyConfiguration, ProxyConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(DnsConfiguration, DnsConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(SecurityConfiguration, SecurityConfigurationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(TransferRange, TransferRangeNapiParser);
+DEFINE_CLASS_NAPI_PARSER(PausePolicy, PausePolicyNapiParser);
+DEFINE_CLASS_NAPI_PARSER(Timeout, TimeoutNapiParser);
+DEFINE_CLASS_NAPI_PARSER(WebProxy, WebProxyNapiParser);
+DEFINE_CLASS_NAPI_PARSER(ProxyType, ProxyTypeNapiParser);
+DEFINE_CLASS_NAPI_PARSER(FormFieldFileValue, FormFieldFileValueNapiParser);
+DEFINE_CLASS_NAPI_PARSER(FileContent, FileContentNapiParser);
+DEFINE_CLASS_NAPI_PARSER(AuthenticationType, AuthenticationTypeNapiParser);
+DEFINE_CLASS_NAPI_PARSER(Credential, CredentialNapiParser);
+DEFINE_CLASS_NAPI_PARSER(ServerAuthentication, ServerAuthenticationNapiParser);
+DEFINE_CLASS_NAPI_PARSER(CertificateAuthority, CertificateAuthorityNapiParser);
+DEFINE_CLASS_NAPI_PARSER(ClientCertificate, ClientCertificateNapiParser);
+DEFINE_CLASS_NAPI_PARSER(DnsOverHttps, DnsOverHttpsNapiParser);
+DEFINE_CLASS_NAPI_PARSER(Exclusions, ExclusionsNapiParser);
+DEFINE_CLASS_NAPI_PARSER(ProxyTunnelMode, ProxyTunnelModeNapiParser);
+DEFINE_CLASS_NAPI_PARSER(TcpConfiguration, TcpConfigurationNapiParser);
 
-DEFINE_CLASS_PTR_NAPI_PARSER(Headers);
-DEFINE_CLASS_PTR_NAPI_PARSER(RequestContent);
-DEFINE_CLASS_PTR_NAPI_PARSER(Form);
-DEFINE_CLASS_PTR_NAPI_PARSER(MultipartForm);
-DEFINE_CLASS_PTR_NAPI_PARSER(DnsRule);
+DEFINE_CLASS_PTR_NAPI_PARSER(Headers, HeadersNapiParser);
+DEFINE_CLASS_PTR_NAPI_PARSER(RequestContent, RequestContentNapiParser);
+DEFINE_CLASS_PTR_NAPI_PARSER(Form, FormNapiParser);
+DEFINE_CLASS_PTR_NAPI_PARSER(MultipartForm, MultipartFormNapiParser);
+DEFINE_CLASS_PTR_NAPI_PARSER(DnsRule, DnsRuleNapiParser);
 
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::shared_ptr<std::string>, ContentString);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::shared_ptr<std::string>, ContentArrayBuffer);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::shared_ptr<std::string>, ContentJson);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::string, Method);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<Url>, BaseAddressUrl);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<RequestCookies>, SessionRequestCookies);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::vector<CertificatePinning>, CertificatePinningArray);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::optional<TlsVersionRangeOptions>, TlsRange);
-DEFINE_CLASS_NAPI_PARSER_RENAME(std::set<CertificateDecompress>, CertificateDecompressSet);
+using ContentString = std::shared_ptr<std::string>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(ContentString, ContentStringNapiParser);
+using ContentArrayBuffer = std::shared_ptr<std::string>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(ContentArrayBuffer, ContentArrayBufferNapiParser);
+using ContentJson = std::shared_ptr<std::string>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(ContentJson, ContentJsonNapiParser);
+using Method = std::string;
+DEFINE_CLASS_NAPI_PARSER_RENAME(Method, MethodNapiParser);
+using BaseAddressUrl = std::optional<Url>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(BaseAddressUrl, BaseAddressUrlNapiParser);
+using SessionRequestCookies = std::optional<RequestCookies>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(SessionRequestCookies, SessionRequestCookiesNapiParser);
+using CertificatePinningArray = std::vector<CertificatePinning>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(CertificatePinningArray, CertificatePinningArrayNapiParser);
+using TlsRange = std::optional<TlsVersionRangeOptions>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(TlsRange, TlsRangeNapiParser);
+using CertificateDecompressSet = std::set<CertificateDecompress>;
+DEFINE_CLASS_NAPI_PARSER_RENAME(CertificateDecompressSet, CertificateDecompressSetNapiParser);
 
 struct ConnectionConfigurationNapiParser : TsToCppNapiParser<ConnectionConfiguration> {
     explicit ConnectionConfigurationNapiParser(ConnectionConfiguration &configuration)
@@ -598,7 +613,8 @@ uint32_t ConfigurationNapiParser::Parse(napi_env env, napi_value arg)
     return 0;
 }
 
-void SetConnectionReusePolicy(napi_env env, napi_value arg, TransferConfiguration& cppObject) {
+void SetConnectionReusePolicy(napi_env env, napi_value arg, TransferConfiguration& cppObject)
+{
     auto connectionReusePolicy = NapiUtils::GetStringPropertyUtf8(env, arg, "connectionReusePolicy");
     if (connectionReusePolicy == "balanced") {
         cppObject.connectionReusePolicy = ConnectionReusePolicy::BALANCED;
@@ -1635,7 +1651,7 @@ napi_value CreateChallengeObject(napi_env env, const std::unordered_map<std::str
     }
     return authInfoNapi;
 }
- 
+
 napi_value NapiAuthChallengeInfo(napi_env env, std::vector<std::unordered_map<std::string, std::string>>& challenges)
 {
     size_t arrayLength = challenges.size();

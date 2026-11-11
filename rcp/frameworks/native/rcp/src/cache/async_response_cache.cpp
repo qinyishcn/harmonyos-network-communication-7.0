@@ -159,7 +159,7 @@ void ResponseCacheGuard::Close(const VoidCallback &callback)
 }
 ResponseCacheGuard::~ResponseCacheGuard()
 {
-    RCP_LOGD("[RCG-%{private}s] ~ %{public}" PRId64 , id_.c_str(), queue_.get_task_cnt());
+    RCP_LOGD("[RCG-%{private}s] ~ %{public}" PRId64, id_.c_str(), queue_.get_task_cnt());
 }
 
 template <typename T> static OperationResult<T> CreateCacheClosedError()
@@ -302,16 +302,16 @@ void ResponseCacheGuardsRegistry::Release(const std::string &id)
     }
 }
 
-static ResponseCacheGuardsRegistry registry;
+static ResponseCacheGuardsRegistry g_registry;
 
 std::shared_ptr<AsyncResponseCache> AsyncResponseCache::Create(const CacheConfiguration &configuration)
 {
-    return std::make_shared<SharedAsyncResponseCache>(registry, configuration);
+    return std::make_shared<SharedAsyncResponseCache>(g_registry, configuration);
 }
 
 size_t AsyncResponseCache::GetCacheCount()
 {
-    return registry.Size();
+    return g_registry.Size();
 }
 
 } // namespace OHOS::NetStackExt::Rcp::Cache

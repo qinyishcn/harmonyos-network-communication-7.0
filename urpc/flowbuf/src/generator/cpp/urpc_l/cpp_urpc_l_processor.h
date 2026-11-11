@@ -28,16 +28,16 @@ namespace urpc_l {
 class CppUrpcLProcessor : public FlowBufProcessor<ServiceDesc> {
 public:
     explicit CppUrpcLProcessor(const std::shared_ptr<FileDesc> fd) : FlowBufProcessor(fd) {};
-    bool generate_code() override;
+    bool GenerateCode() override;
 
-    std::string get_head_code() const
+    std::string GetHeadCode() const
     {
-        return m_head_code_str;
+        return m_headCodeStr;
     }
 
-    std::string get_impl_code() const
+    std::string GetImplCode() const
     {
-        return m_impl_code_str;
+        return m_implCodeStr;
     }
 
 private:
@@ -57,18 +57,18 @@ private:
     void generate_service_method_cpp(const std::shared_ptr<ServiceDesc> sd);
 
     /* global */
-    void generate_tool_func_cpp();
-    void generate_base_class();
+    void GenerateToolFuncCpp();
+    void GenerateBaseClass();
 
-    void generate_conditional_compilation_macros(int32_t index);
+    void GenerateConditionalCompilationMacros(int32_t index);
     void generate_includes(const std::shared_ptr<FileDesc> fd);
-    void generate_namespace(int32_t index);
+    void GenerateNamespace(int32_t index);
 
-    std::string m_file_name;
+    std::string m_fileName;
     std::string m_package;
 
-    std::string m_head_code_str;
-    std::string m_impl_code_str;
+    std::string m_headCodeStr;
+    std::string m_implCodeStr;
 };
 
 }

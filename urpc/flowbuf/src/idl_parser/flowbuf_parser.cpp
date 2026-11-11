@@ -50,7 +50,7 @@ constexpr char FLOWBUF_EMPTY_FILE[] = "flowbuf/any.fb";
 static const char FB_FILE_APPENDIX[] = ".fb";
 static const char PROTO_FILE_APPENDIX[] = ".proto";
 
-std::string get_pathname(const std::string &str)
+std::string GetPathname(const std::string &str)
 {
 #ifdef _WIN32
     DWORD buffer_size = MAX_PATH;
@@ -69,10 +69,9 @@ std::string get_pathname(const std::string &str)
     }
     delete[] pwdfull;
 #else
-    char *resolved_path = realpath(str.c_str(), nullptr);
-    if (resolved_path != nullptr) {
-        std::string pwdfull(resolved_path);
-        free(resolved_path);
+    char resolvedPath[PATH_MAX] = {0};
+    if (realpath(str.c_str(), resolvedPath) != nullptr) {
+        std::string pwdfull(resolvedPath);
         if (!pwdfull.empty()) {
             return pwdfull;
         }
@@ -80,11 +79,8 @@ std::string get_pathname(const std::string &str)
     if (str == string(FLOWBUF_EMPTY_FILE) || str == string(FLOWBUF_ANY_FILE)) {
         std::string path = FLOWBUF_FILE_PATH;
         path.append(str);
-        resolved_path = realpath(path.c_str(), nullptr);
-        if (resolved_path != nullptr) {
-            std::string pwdfull(resolved_path);
-            free(resolved_path);
-            return pwdfull;
+        if (realpath(path.c_str(), resolvedPath) != nullptr) {
+            return std::string(resolvedPath);
         }
     }
 #endif
@@ -92,7 +88,7 @@ std::string get_pathname(const std::string &str)
     return std::string();
 }
 
-bool is_absolute_path(const std::string &str)
+bool IsAbsolutePath(const std::string &str)
 {
     if (str.empty()) {
         return false;
@@ -118,17 +114,17 @@ bool is_absolute_path(const std::string &str)
 #endif
     return false;
 }
- 
-std::string get_path_prefix(const std::string &import_path_name)
+
+std::string GetPathPrefix(const std::string &importPathName)
 {
-    int path_prefix_length = 0;
-    for (int i = static_cast<int>(import_path_name.size() - 1); i > -1; i--) {
-        if (import_path_name[i] == '/' || import_path_name[i] == '\\') {
-            path_prefix_length = i + 1;
+    int pathPrefixLength = 0;
+    for (int i = static_cast<int>(importPathName.size() - 1); i > -1; i--) {
+        if (importPathName[i] == '/' || importPathName[i] == '\\') {
+            pathPrefixLength = i + 1;
             break;
         }
     }
-    return import_path_name.substr(0, path_prefix_length);
+    return importPathName.substr(0, pathPrefixLength);
 }
 
 void FlowbufParser::init_state(const std::string &filename, const std::string &outbuf)
@@ -1018,15 +1014,15 @@ bool FlowbufParser::parse_import(FileDesc &file)
                   "Error: Import file \"" + import_details.m_name + "\" appendix wrong.");
         return false;
     }
-    std::string idl_file = get_pathname(import_details.m_name);
-    if ((idl_file.empty() && !is_absolute_path(import_details.m_name)) ||
+    std::string idl_file = GetPathname(import_details.m_name);
+    if ((idl_file.empty() && !IsAbsolutePath(import_details.m_name)) ||
          import_details.m_name == FLOWBUF_EMPTY_FILE || import_details.m_name == FLOWBUF_ANY_FILE) {
-        std::string import_path_name = file.get_path_name();
+        std::string importPathName = file.get_path_name();
         std::string tem = import_details.m_name;
-        import_details.m_name = get_path_prefix(import_path_name) + import_details.m_name;
-        idl_file = get_pathname(import_details.m_name);
+        import_details.m_name = GetPathPrefix(importPathName) + import_details.m_name;
+        idl_file = GetPathname(import_details.m_name);
         if (idl_file.empty() && (tem == FLOWBUF_EMPTY_FILE || tem == FLOWBUF_ANY_FILE)) {
-            idl_file = get_pathname(tem);
+            idl_file = GetPathname(tem);
             import_details.m_name = idl_file;
         }
     }
@@ -2092,25 +2088,25 @@ bool FlowbufParser::parser_import_files(FileDesc &file)
     std::shared_ptr<FileDesc> filedesc = nullptr;
     for (map<std::string, ImportInfo>::const_iterator it = import_name_map.cbegin();
          it != import_name_map.cend(); ++it) {
-        std::string import_path_name = it->first;
-        if (m_file_table.find(import_path_name) == m_file_table.end()) {
+        std::string importPathName = it->first;
+        if (m_file_table.find(importPathName) == m_file_table.end()) {
             std::string idl_file = it->second.m_enter_name;
             filedesc = parse_single_file(idl_file);
             if (filedesc == nullptr) {
                 return false;
             }
-        } else if (!m_file_table.find(import_path_name)->second->is_complete()) {
+        } else if (!m_file_table.find(importPathName)->second->is_complete()) {
             std::string str;
             splice_str(str, parser_linked);
-            Position position = file.get_import_position(import_path_name);
+            Position position = file.get_import_position(importPathName);
             add_error(position.m_line,
                       position.m_column,
                       "File recursively imports itself:" + str);
             return false;
         }
-        if (m_file_table.find(import_path_name) != m_file_table.end()) {
-            filedesc = m_file_table.find(import_path_name)->second;
-            file.update_import_map(import_path_name, filedesc);
+        if (m_file_table.find(importPathName) != m_file_table.end()) {
+            filedesc = m_file_table.find(importPathName)->second;
+            file.update_import_map(importPathName, filedesc);
             file.batch_add_import_map(it->second.m_is_public, filedesc->get_import_map());
         }
     }
@@ -2150,7 +2146,7 @@ bool FlowbufParser::parse_proto_extend()
 
 std::shared_ptr<FileDesc> FlowbufParser::parse_single_file(std::string &idl_file)
 {
-    std::string path_name = get_pathname(idl_file);
+    std::string path_name = GetPathname(idl_file);
     if (path_name.empty()) {
         std::cout<<"open file absolute path failed:" << idl_file.c_str() <<std::endl;
         return nullptr;
@@ -2161,14 +2157,14 @@ std::shared_ptr<FileDesc> FlowbufParser::parse_single_file(std::string &idl_file
         return it->second;
     }
 
-    std::string name = get_filename(path_name);
+    std::string name = GetFilename(path_name);
     if (name.empty()) {
         std::cout<<"get_filename failed: " << idl_file.c_str() <<std::endl;
         return nullptr;
     }
 
     std::string outbuf;
-    if (!read_file(path_name.c_str(), outbuf)) {
+    if (!ReadFileContent(path_name.c_str(), outbuf)) {
         std::cout<<"open file failed:" << idl_file.c_str() <<std::endl;
         return nullptr;
     }

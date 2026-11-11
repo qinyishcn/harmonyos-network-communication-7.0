@@ -29,18 +29,31 @@ namespace OHOS::NetStackExt::Rcp {
 
 namespace {
     constexpr const char* HUKS_KEY_ALIAS = "rcp_gcm128_key_for_cookie";
+    constexpr int BASE64_GROUP_SIZE = 3;
+    constexpr int BASE64_CHARS_PER_GROUP = 4;
+    constexpr int BASE64_BITS_PER_CHAR = 6;
+    constexpr int BASE64_BITS_PER_BYTE = 8;
+    constexpr int BASE64_LAST_CHAR_SHIFT = 18;
+    constexpr int BASE64_RESERVE_ROUNDING = 2;
+    constexpr size_t GCM_NONCE_SIZE = 12;
+    constexpr size_t GCM_TAG_SIZE = 16;
+    constexpr size_t GCM_MIN_CIPHERTEXT_SIZE = GCM_NONCE_SIZE + GCM_TAG_SIZE;
+    constexpr size_t GCM_OUTPUT_EXTRA_SIZE = 32;
+    constexpr int RANDOM_BYTE_MAX = 255;
 }
 
 struct HksParamSetWrapper {
     struct HksParamSet* paramSet = nullptr;
-    
-    ~HksParamSetWrapper() {
+
+    ~HksParamSetWrapper()
+    {
         if (paramSet) {
             (void)HksFreeParamSet(&paramSet);
         }
     }
-    
-    bool Init(const struct HksParam* params, uint32_t paramCount) {
+
+    bool Init(const struct HksParam* params, uint32_t paramCount)
+    {
         int32_t ret = HksInitParamSet(&paramSet);
         if (ret != 0) {
             return false;
@@ -52,84 +65,89 @@ struct HksParamSetWrapper {
         ret = HksBuildParamSet(&paramSet);
         return ret == 0;
     }
-    
+
     operator struct HksParamSet*() const { return paramSet; }
 };
 
-static const char BASE64_ALPHABET[] = 
+static const char BASE64_ALPHABET[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-static std::string Base64Encode(const uint8_t* data, size_t len) {
+static std::string Base64Encode(const uint8_t* data, size_t len)
+{
     std::string result;
-    result.reserve(((len + 2) / 3) * 4);
-    
-    for (size_t i = 0; i < len; i += 3) {
+    result.reserve(((len + BASE64_RESERVE_ROUNDING) / BASE64_GROUP_SIZE) * BASE64_CHARS_PER_GROUP);
+
+    for (size_t i = 0; i < len; i += BASE64_GROUP_SIZE) {
         uint32_t block = 0;
-        int block_size = 0;
-        
-        for (int j = 0; j < 3 && i + j < len; j++) {
-            block = (block << 8) | data[i + j];
-            block_size++;
+        int blockSize = 0;
+
+        for (int j = 0; j < BASE64_GROUP_SIZE && i + j < len; j++) {
+            block = (block << BASE64_BITS_PER_BYTE) | data[i + j];
+            blockSize++;
         }
-        
-        block <<= (3 - block_size) * 8;
-        
-        for (int j = 0; j < 4; j++) {
-            if (j < block_size + 1) {
-                result.push_back(BASE64_ALPHABET[(block >> (18 - j * 6)) & 0x3F]);
+
+        block <<= (BASE64_GROUP_SIZE - blockSize) * BASE64_BITS_PER_BYTE;
+
+        for (int j = 0; j < BASE64_CHARS_PER_GROUP; j++) {
+            if (j < blockSize + 1) {
+                int shift = BASE64_LAST_CHAR_SHIFT - j * BASE64_BITS_PER_CHAR;
+                result.push_back(BASE64_ALPHABET[(block >> shift) & 0x3F]);
             } else {
                 result.push_back('=');
             }
         }
     }
-    
+
     return result;
 }
 
-static std::vector<uint8_t> Base64Decode(const std::string& base64_str) {
+static std::vector<uint8_t> Base64Decode(const std::string& base64_str)
+{
     std::vector<uint8_t> result;
     uint32_t buffer = 0;
-    int bits_collected = 0;
-    
+    int bitsCollected = 0;
+
     for (char c : base64_str) {
         if (c == '=') {
             break;
         }
-        
+
         const char* pos = strchr(BASE64_ALPHABET, c);
         if (!pos) {
             continue;
         }
-        
+
         uint8_t value = static_cast<uint8_t>(pos - BASE64_ALPHABET);
-        buffer = (buffer << 6) | value;
-        bits_collected += 6;
-        
-        if (bits_collected >= 8) {
-            bits_collected -= 8;
-            result.push_back(static_cast<uint8_t>((buffer >> bits_collected) & 0xFF));
+        buffer = (buffer << BASE64_BITS_PER_CHAR) | value;
+        bitsCollected += BASE64_BITS_PER_CHAR;
+
+        if (bitsCollected >= BASE64_BITS_PER_BYTE) {
+            bitsCollected -= BASE64_BITS_PER_BYTE;
+            result.push_back(static_cast<uint8_t>((buffer >> bitsCollected) & 0xFF));
         }
     }
-    
+
     return result;
 }
 
-static bool IsKeyExist() {
+static bool IsKeyExist()
+{
     struct HksBlob alias = {
         .size = static_cast<uint32_t>(strlen(HUKS_KEY_ALIAS)),
         .data = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(HUKS_KEY_ALIAS))
     };
-    
+
     int32_t ret = HksKeyExist(&alias, nullptr);
     return ret == 0;
 }
 
-static bool GenerateKey() {
+static bool GenerateKey()
+{
     struct HksBlob alias = {
         .size = static_cast<uint32_t>(strlen(HUKS_KEY_ALIAS)),
         .data = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(HUKS_KEY_ALIAS))
     };
-    
+
     struct HksParam params[] = {
         { .tag = HKS_TAG_ALGORITHM, .uint32Param = HKS_ALG_AES },
         { .tag = HKS_TAG_KEY_SIZE, .uint32Param = HKS_AES_KEY_SIZE_128 },
@@ -137,33 +155,34 @@ static bool GenerateKey() {
         { .tag = HKS_TAG_PADDING, .uint32Param = HKS_PADDING_NONE },
         { .tag = HKS_TAG_BLOCK_MODE, .uint32Param = HKS_MODE_GCM }
     };
-    
+
     HksParamSetWrapper paramSetWrapper;
     if (!paramSetWrapper.Init(params, sizeof(params) / sizeof(params[0]))) {
         return false;
     }
-    
+
     int32_t ret = HksGenerateKey(&alias, paramSetWrapper, nullptr);
     if (ret == 0) {
         RCP_LOGI("Generated new AES-128-GCM key with alias: %s", HUKS_KEY_ALIAS);
         return true;
     }
-    
+
     RCP_LOGE("Failed to generate key, error: %d", ret);
     return false;
 }
 
-static bool EnsureHuksInitialized() {
+static bool EnsureHuksInitialized()
+{
     static std::once_flag initFlag;
     static bool initialized = false;
-    
+
     std::call_once(initFlag, []() {
         if (IsKeyExist()) {
             RCP_LOGI("Key already exists with alias: %s", HUKS_KEY_ALIAS);
             initialized = true;
             return;
         }
-        
+
         RCP_LOGI("Key not found, generating new key...");
         initialized = GenerateKey();
         if (initialized) {
@@ -172,31 +191,32 @@ static bool EnsureHuksInitialized() {
             RCP_LOGE("Failed to generate key");
         }
     });
-    
+
     return initialized;
 }
 
-static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintext_len,
+static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintextLen,
                             std::vector<uint8_t>& ciphertext,
                             std::vector<uint8_t>& nonce,
-                            std::vector<uint8_t>& tag) {
+                            std::vector<uint8_t>& tag)
+{
     if (!EnsureHuksInitialized()) {
         return false;
     }
-    
-    nonce.resize(12);
+
+    nonce.resize(GCM_NONCE_SIZE);
     std::random_device rd;
     std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(0, 255);
+    std::uniform_int_distribution<> dis(0, RANDOM_BYTE_MAX);
     for (size_t i = 0; i < nonce.size(); i++) {
         nonce[i] = static_cast<uint8_t>(dis(gen));
     }
-    
+
     struct HksBlob alias = {
         .size = static_cast<uint32_t>(strlen(HUKS_KEY_ALIAS)),
         .data = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(HUKS_KEY_ALIAS))
     };
-    
+
     struct HksParam params[] = {
         { .tag = HKS_TAG_ALGORITHM, .uint32Param = HKS_ALG_AES },
         { .tag = HKS_TAG_PURPOSE, .uint32Param = HKS_KEY_PURPOSE_ENCRYPT },
@@ -206,20 +226,20 @@ static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintext_len,
         { .tag = HKS_TAG_NONCE, .blob = { .size = static_cast<uint32_t>(nonce.size()), .data = nonce.data() } },
         { .tag = HKS_TAG_AE_TAG_LEN, .uint32Param = 16 }
     };
-    
+
     HksParamSetWrapper paramSetWrapper;
     if (!paramSetWrapper.Init(params, sizeof(params) / sizeof(params[0]))) {
         return false;
     }
-    
-    struct HksBlob inData = { static_cast<uint32_t>(plaintext_len), const_cast<uint8_t*>(plaintext) };
 
-    std::vector<uint8_t> outBuf(plaintext_len + 32);
+    struct HksBlob inData = { static_cast<uint32_t>(plaintextLen), const_cast<uint8_t*>(plaintext) };
+
+    std::vector<uint8_t> outBuf(plaintextLen + GCM_OUTPUT_EXTRA_SIZE);
     struct HksBlob outData = {
         .size = static_cast<uint32_t>(outBuf.size()),
         .data = outBuf.data()
     };
-    
+
     int32_t ret = HksEncrypt(&alias, paramSetWrapper, &inData, &outData);
     if (ret == 0) {
         size_t cipherLen = outData.size - 16;
@@ -227,24 +247,25 @@ static bool EncryptWithHuks(const uint8_t* plaintext, size_t plaintext_len,
         tag.assign(outBuf.begin() + cipherLen, outBuf.begin() + outData.size);
         return true;
     }
-    
+
     RCP_LOGE("HksEncrypt failed, error: %d", ret);
     return false;
 }
 
-static bool DecryptWithHuks(const uint8_t* ciphertext, size_t ciphertext_len,
+static bool DecryptWithHuks(const uint8_t* ciphertext, size_t ciphertextLen,
                             const std::vector<uint8_t>& nonce,
                             const std::vector<uint8_t>& tag,
-                            std::vector<uint8_t>& plaintext) {
+                            std::vector<uint8_t>& plaintext)
+{
     if (!EnsureHuksInitialized()) {
         return false;
     }
-    
+
     struct HksBlob alias = {
         .size = static_cast<uint32_t>(strlen(HUKS_KEY_ALIAS)),
         .data = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(HUKS_KEY_ALIAS))
     };
-    
+
     struct HksParam params[] = {
         { .tag = HKS_TAG_ALGORITHM, .uint32Param = HKS_ALG_AES },
         { .tag = HKS_TAG_PURPOSE, .uint32Param = HKS_KEY_PURPOSE_DECRYPT },
@@ -253,36 +274,37 @@ static bool DecryptWithHuks(const uint8_t* ciphertext, size_t ciphertext_len,
         { .tag = HKS_TAG_BLOCK_MODE, .uint32Param = HKS_MODE_GCM },
         { .tag = HKS_TAG_NONCE, .blob = { (uint32_t)nonce.size(), const_cast<uint8_t*>(nonce.data()) } }
     };
-    
+
     HksParamSetWrapper paramSetWrapper;
     if (!paramSetWrapper.Init(params, sizeof(params) / sizeof(params[0]))) {
         return false;
     }
-    
+
     std::vector<uint8_t> inputData;
-    inputData.reserve(ciphertext_len + tag.size());
-    inputData.insert(inputData.end(), ciphertext, ciphertext + ciphertext_len);
+    inputData.reserve(ciphertextLen + tag.size());
+    inputData.insert(inputData.end(), ciphertext, ciphertext + ciphertextLen);
     inputData.insert(inputData.end(), tag.begin(), tag.end());
-    
+
     struct HksBlob inData = { static_cast<uint32_t>(inputData.size()), inputData.data() };
-    
-    std::vector<uint8_t> outBuf(ciphertext_len);
+
+    std::vector<uint8_t> outBuf(ciphertextLen);
     struct HksBlob outData = {
         static_cast<uint32_t>(outBuf.size()),
         outBuf.data()
     };
-    
+
     int32_t ret = HksDecrypt(&alias, paramSetWrapper, &inData, &outData);
     if (ret == 0) {
         plaintext.assign(outData.data, outData.data + outData.size);
         return true;
     }
-    
+
     RCP_LOGE("HksDecrypt failed, error: %d", ret);
     return false;
 }
 
-CookieRepoMap::CurlCookiePair::CurlCookiePair(const std::string &identifier) {
+CookieRepoMap::CurlCookiePair::CurlCookiePair(const std::string &identifier)
+{
     curl = curl_easy_init();
     share = curl_share_init();
     cookieFileName = SAND_BOX_PATH + identifier + FIX_FILE_TAIL;
@@ -315,7 +337,8 @@ CookieRepoMap::CurlCookiePair::CurlCookiePair(const std::string &identifier) {
     SetCookies(cookies);
 }
 
-CookieRepoMap::CurlCookiePair::~CurlCookiePair() {
+CookieRepoMap::CurlCookiePair::~CurlCookiePair()
+{
     if (curl) {
         curl_easy_cleanup(curl);
     }
@@ -449,21 +472,21 @@ char* CookieRepoMap::EncryptData(char *data, void *)
     if (data == nullptr || strlen(data) == 0) {
         return strdup("");
     }
-    
+
     std::vector<uint8_t> ciphertext;
     std::vector<uint8_t> nonce;
     std::vector<uint8_t> tag;
-    
+
     if (!EncryptWithHuks(reinterpret_cast<const uint8_t*>(data), strlen(data), ciphertext, nonce, tag)) {
         return strdup(data);
     }
-    
+
     std::vector<uint8_t> combined;
     combined.reserve(nonce.size() + ciphertext.size() + tag.size());
     combined.insert(combined.end(), nonce.begin(), nonce.end());
     combined.insert(combined.end(), ciphertext.begin(), ciphertext.end());
     combined.insert(combined.end(), tag.begin(), tag.end());
-    
+
     std::string base64_str = Base64Encode(combined.data(), combined.size());
     return strdup(base64_str.c_str());
 }
@@ -478,31 +501,31 @@ char *CookieRepoMap::DecryptData(char *data, void *)
     while (len > 0 && (data[len-1] == '\n' || data[len-1] == '\r' || data[len-1] == ' ')) {
         len--;
     }
-    
+
     if (len == 0) {
         return strdup("");
     }
-    
+
     std::string cleanData(data, len);
     std::vector<uint8_t> combined = Base64Decode(cleanData);
-    
-    if (combined.size() < 28) {
+
+    if (combined.size() < GCM_MIN_CIPHERTEXT_SIZE) {
         std::string result(cleanData);
         result += '\n';
         return strdup(result.c_str());
     }
-    
-    std::vector<uint8_t> nonce(combined.begin(), combined.begin() + 12);
-    std::vector<uint8_t> tag(combined.end() - 16, combined.end());
-    std::vector<uint8_t> ciphertext(combined.begin() + 12, combined.end() - 16);
-    
+
+    std::vector<uint8_t> nonce(combined.begin(), combined.begin() + GCM_NONCE_SIZE);
+    std::vector<uint8_t> tag(combined.end() - GCM_TAG_SIZE, combined.end());
+    std::vector<uint8_t> ciphertext(combined.begin() + GCM_NONCE_SIZE, combined.end() - GCM_TAG_SIZE);
+
     std::vector<uint8_t> plaintext;
     if (!DecryptWithHuks(ciphertext.data(), ciphertext.size(), nonce, tag, plaintext)) {
         std::string result(cleanData);
         result += '\n';
         return strdup(result.c_str());
     }
-    
+
     std::string result(reinterpret_cast<char*>(plaintext.data()), plaintext.size());
     result += '\n';
     return strdup(result.c_str());

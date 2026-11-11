@@ -36,21 +36,18 @@
 #include "rcp/request_content.h"
 
 #ifndef NODE_RCP
-extern const char _binary_collaboration_rcp_js_start[];
-extern const char _binary_collaboration_rcp_js_end[];
-extern const char _binary_collaboration_rcp_abc_start[];
-extern const char _binary_collaboration_rcp_abc_end[];
+#include "collaboration_rcp_js_assets.h"
 
 // if your module name is xxx, the functions is NAPI_xxx_GetJSCode
 // if your module name is yyy.xxx, the functions is NAPI_yyy_xxx_GetJSCode
 extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetJSCode(const char **buf, int *bufLen)
 {
     if (buf != nullptr) {
-        *buf = _binary_collaboration_rcp_js_start;
+        *buf = &BINARY_COLLABORATION_RCP_JS_START;
     }
 
     if (bufLen != nullptr) {
-        *bufLen = (int)(_binary_collaboration_rcp_js_end - _binary_collaboration_rcp_js_start);
+        *bufLen = static_cast<int>(&BINARY_COLLABORATION_RCP_JS_END - &BINARY_COLLABORATION_RCP_JS_START);
     }
 }
 // if your module name is xxx, the functions is NAPI_xxx_GetABCCode
@@ -58,10 +55,10 @@ extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_Ge
 extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_rcp_GetABCCode(const char **buf, int *buflen)
 {
     if (buf != nullptr) {
-        *buf = _binary_collaboration_rcp_abc_start;
+        *buf = &BINARY_COLLABORATION_RCP_ABC_START;
     }
     if (buflen != nullptr) {
-        *buflen = (int)(_binary_collaboration_rcp_abc_end - _binary_collaboration_rcp_abc_start);
+        *buflen = static_cast<int>(&BINARY_COLLABORATION_RCP_ABC_END - &BINARY_COLLABORATION_RCP_ABC_START);
     }
 }
 #endif

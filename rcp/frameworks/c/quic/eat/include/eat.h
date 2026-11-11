@@ -534,8 +534,8 @@ typedef struct EAT_Config {
     uint64_t initialMaxStreamsBidi;  // number of bidi-streams that can be created by the remote end, default to 100
     uint64_t initialMaxStreamsUni;   // number of uni-streams that can be created by the remote end, default to 100
 
-    const char *alpn; // Application Layer Protocol, for example, urma, or self-defined, default value is "urma".
-                       // alpn use commas(,) to separate supported protocols, for example "urma" or "urma, self-defined".
+    const char *alpn; // Application Layer Protocol, e.g. urma or self-defined; default "urma".
+                       // alpn uses commas to separate supported protocols, e.g. "urma".
     EAT_Protocol protocol;
     const char *sni;  // sni is the value sent in TLS SNI, only client needs config SNI.
 

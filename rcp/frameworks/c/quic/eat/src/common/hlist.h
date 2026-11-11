@@ -158,10 +158,6 @@ static inline void HlistCat(struct Hlist *listDest, struct Hlist *listSrc)
          (var_) != NULL;                                                                                               \
          (var_) = (HLIST_FIRST(hlist_) == NULL) ? NULL : EAT_CONTAINER_OF(HlistPopHead(hlist_), structType_, member_))
 
-// Gets the next member of |var_| in the list. The caller ensures that |var_| is not NULL
-#define HLIST_GET_NEXT(var_, structType_, member_) \
-    (((var_)->member_.next == NULL) ? NULL : EAT_CONTAINER_OF((var_)->member_.next, structType_, member_))
-
 #ifdef __cplusplus
 }
 #endif

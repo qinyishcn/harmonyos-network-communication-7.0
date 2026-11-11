@@ -61,16 +61,16 @@ static METHOD_TYPE CheckMethodType(const shared_ptr<MethodDesc> md)
     return METHOD_TYPE::DEFAULT;
 }
 
-bool CppUrpcLProcessor::generate_code()
+bool CppUrpcLProcessor::GenerateCode()
 {
-    m_file_name = m_file->get_name();
+    m_fileName = m_file->get_name();
     m_package = m_file->get_package();
 
-    generate_conditional_compilation_macros(FILE_BEGIN);
+    GenerateConditionalCompilationMacros(FILE_BEGIN);
     generate_includes(m_file);
-    generate_namespace(FILE_BEGIN);
-    generate_tool_func_cpp();
-    generate_base_class();
+    GenerateNamespace(FILE_BEGIN);
+    GenerateToolFuncCpp();
+    GenerateBaseClass();
 
     for (uint32_t i = 0; i < m_file->service_count(); i++) {
         shared_ptr<ServiceDesc> service = m_file->lookup_service(i);
@@ -81,8 +81,8 @@ bool CppUrpcLProcessor::generate_code()
         }
     }
 
-    generate_namespace(FILE_END);
-    generate_conditional_compilation_macros(FILE_END);
+    GenerateNamespace(FILE_END);
+    GenerateConditionalCompilationMacros(FILE_END);
 
     return !m_err;
 }
@@ -114,13 +114,13 @@ static string GetAllCallbackFuncDefintion(const shared_ptr<ServiceDesc> sd)
 void CppUrpcLProcessor::generate_h(const shared_ptr<ServiceDesc> sd)
 {
     string sdName = sd->get_name();
-    m_head_code_str += GetAllCallbackFuncDefintion(sd);
-    m_head_code_str += "\n";
-    m_head_code_str += "class " + sdName + " {\n";
-    m_head_code_str += "public:\n";
+    m_headCodeStr += GetAllCallbackFuncDefintion(sd);
+    m_headCodeStr += "\n";
+    m_headCodeStr += "class " + sdName + " {\n";
+    m_headCodeStr += "public:\n";
     generate_stub_h(sd);
     generate_service_h(sd);
-    m_head_code_str += "};\n";
+    m_headCodeStr += "};\n";
 }
 
 static string get_stub_method_h(const shared_ptr<MethodDesc> md)
@@ -184,21 +184,21 @@ static string get_stub_method_callback_h(const shared_ptr<MethodDesc> md)
 
 void CppUrpcLProcessor::generate_stub_h(const shared_ptr<ServiceDesc> sd)
 {
-    m_head_code_str += "    class Stub : public Urpc::Stub {\n";
-    m_head_code_str += "    public:\n";
-    m_head_code_str += "        Stub();\n";
-    m_head_code_str += "        virtual ~Stub();\n";
+    m_headCodeStr += "    class Stub : public Urpc::Stub {\n";
+    m_headCodeStr += "    public:\n";
+    m_headCodeStr += "        Stub();\n";
+    m_headCodeStr += "        virtual ~Stub();\n";
     for (uint32_t i = 0; i < sd->method_count(); i++) {
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
-        m_head_code_str += get_stub_method_h(md);
+        m_headCodeStr += get_stub_method_h(md);
     }
-    m_head_code_str += "\n";
-    m_head_code_str += "    private:\n";
+    m_headCodeStr += "\n";
+    m_headCodeStr += "    private:\n";
     for (uint32_t i = 0; i < sd->method_count(); i++) {
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
-        m_head_code_str += get_stub_method_callback_h(md);
+        m_headCodeStr += get_stub_method_callback_h(md);
     }
-    m_head_code_str += "    };\n";
+    m_headCodeStr += "    };\n";
 }
 
 static string get_service_method_h(const shared_ptr<MethodDesc> md)
@@ -231,7 +231,7 @@ static string get_service_method_h(const shared_ptr<MethodDesc> md)
 
 void CppUrpcLProcessor::generate_service_h(const shared_ptr<ServiceDesc> sd)
 {
-    m_head_code_str += R"(    class Service : public Urpc::Service {
+    m_headCodeStr += R"(    class Service : public Urpc::Service {
     public:
         Service();
 
@@ -239,9 +239,9 @@ void CppUrpcLProcessor::generate_service_h(const shared_ptr<ServiceDesc> sd)
 )";
     for (uint32_t i = 0; i < sd->method_count(); i++) {
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
-        m_head_code_str += get_service_method_h(md);
+        m_headCodeStr += get_service_method_h(md);
     }
-    m_head_code_str += "    };\n";
+    m_headCodeStr += "    };\n";
 }
 
 void CppUrpcLProcessor::generate_cpp(const shared_ptr<ServiceDesc> sd)
@@ -298,7 +298,7 @@ void CppUrpcLProcessor::generate_stub_constructor_cpp(const shared_ptr<ServiceDe
     outStr += "}\n";
     outStr += "\n";
 
-    m_impl_code_str += outStr;
+    m_implCodeStr += outStr;
 }
 
 static string GetStubSyncStub(const shared_ptr<ServiceDesc> sd, const shared_ptr<MethodDesc> md)
@@ -739,34 +739,34 @@ void CppUrpcLProcessor::generate_stub_method_cpp(const shared_ptr<ServiceDesc> s
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
         METHOD_TYPE type = CheckMethodType(md);
         if (type == METHOD_TYPE::DEFAULT) {
-            m_impl_code_str += GetStubSyncStub(sd, md);
-            m_impl_code_str += GetStubAsyncStub(sd, md);
-            m_impl_code_str += GetStubCallbackStub(sd, md);
-            m_impl_code_str += GetStubCallbackStubCallback(sd, md);
+            m_implCodeStr += GetStubSyncStub(sd, md);
+            m_implCodeStr += GetStubAsyncStub(sd, md);
+            m_implCodeStr += GetStubCallbackStub(sd, md);
+            m_implCodeStr += GetStubCallbackStubCallback(sd, md);
         } else if (type == METHOD_TYPE::REQUEST_STREAM) {
-            m_impl_code_str += GetStubRequestStreamStub(sd, md);
+            m_implCodeStr += GetStubRequestStreamStub(sd, md);
         } else if (type == METHOD_TYPE::RESPONSE_STREAM) {
-            m_impl_code_str += GetStubResponseStreamStub(sd, md);
+            m_implCodeStr += GetStubResponseStreamStub(sd, md);
         } else if (type == METHOD_TYPE::BIDIRECTIONAL_STREAM) {
-            m_impl_code_str += GetStubBidirectionalStreamStub(sd, md);
+            m_implCodeStr += GetStubBidirectionalStreamStub(sd, md);
         } else if (type == METHOD_TYPE::REQUEST_RAW) {
-            m_impl_code_str += GetStubRequestRawStub(sd, md);
-            m_impl_code_str += GetStubRequestRawResumeStub(sd, md);
-            m_impl_code_str += GetStubRequestRawCallbackStub(sd, md);
-            m_impl_code_str += GetStubRequestRawCallbackResumeStub(sd, md);
-            m_impl_code_str += GetStubRequestRawCallbackStubCallback(sd, md);
+            m_implCodeStr += GetStubRequestRawStub(sd, md);
+            m_implCodeStr += GetStubRequestRawResumeStub(sd, md);
+            m_implCodeStr += GetStubRequestRawCallbackStub(sd, md);
+            m_implCodeStr += GetStubRequestRawCallbackResumeStub(sd, md);
+            m_implCodeStr += GetStubRequestRawCallbackStubCallback(sd, md);
         } else if (type == METHOD_TYPE::RESPONSE_RAW) {
-            m_impl_code_str += GetStubReponseRawStub(sd, md);
-            m_impl_code_str += GetStubReponseRawResumeStub(sd, md);
-            m_impl_code_str += GetStubReponseRawCallbackStub(sd, md);
-            m_impl_code_str += GetStubReponseRawCallbackResumeStub(sd, md);
-            m_impl_code_str += GetStubReponseRawCallbackStubCallback(sd, md);
+            m_implCodeStr += GetStubReponseRawStub(sd, md);
+            m_implCodeStr += GetStubReponseRawResumeStub(sd, md);
+            m_implCodeStr += GetStubReponseRawCallbackStub(sd, md);
+            m_implCodeStr += GetStubReponseRawCallbackResumeStub(sd, md);
+            m_implCodeStr += GetStubReponseRawCallbackStubCallback(sd, md);
         } else if (type == METHOD_TYPE::BIDIRECTIONAL_RAW) {
-            m_impl_code_str += GetStubBidirectionalRawStub(sd, md);
-            m_impl_code_str += GetStubBidirectionalRawResumeStub(sd, md);
-            m_impl_code_str += GetStubBidirectionalRawCallbackStub(sd, md);
-            m_impl_code_str += GetStubBidirectionalRawCallbackResumeStub(sd, md);
-            m_impl_code_str += GetStubBidirectionalRawCallbackStubCallback(sd, md);
+            m_implCodeStr += GetStubBidirectionalRawStub(sd, md);
+            m_implCodeStr += GetStubBidirectionalRawResumeStub(sd, md);
+            m_implCodeStr += GetStubBidirectionalRawCallbackStub(sd, md);
+            m_implCodeStr += GetStubBidirectionalRawCallbackResumeStub(sd, md);
+            m_implCodeStr += GetStubBidirectionalRawCallbackStubCallback(sd, md);
         }
     }
 }
@@ -789,15 +789,15 @@ void CppUrpcLProcessor::generate_service_constructor_cpp(const shared_ptr<Servic
 {
     string sdName = sd->get_name();
 
-    m_impl_code_str += "" + sdName + "::Service::Service()\n";
-    m_impl_code_str += "{\n";
+    m_implCodeStr += "" + sdName + "::Service::Service()\n";
+    m_implCodeStr += "{\n";
     // insert service registration
     for (uint32_t i = 0; i < sd->method_count(); i++) {
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
-        m_impl_code_str += GetServiceSnippetByMethodCpp(md);
+        m_implCodeStr += GetServiceSnippetByMethodCpp(md);
     }
-    m_impl_code_str += "}\n";
-    m_impl_code_str += "\n";
+    m_implCodeStr += "}\n";
+    m_implCodeStr += "\n";
 }
 
 static string GetDefaultServiceMethodCpp(const shared_ptr<ServiceDesc> sd, const shared_ptr<MethodDesc> md)
@@ -913,13 +913,13 @@ void CppUrpcLProcessor::generate_service_method_cpp(const shared_ptr<ServiceDesc
         shared_ptr<MethodDesc> md = sd->lookup_method(i);
         METHOD_TYPE type = CheckMethodType(md);
         if (type == METHOD_TYPE::DEFAULT || type == METHOD_TYPE::REQUEST_RAW) {
-            m_impl_code_str += GetDefaultServiceMethodCpp(sd, md);
+            m_implCodeStr += GetDefaultServiceMethodCpp(sd, md);
         } else if (type == METHOD_TYPE::REQUEST_STREAM) {
-            m_impl_code_str += GetRequestStreamServiceMethodCpp(sd, md);
+            m_implCodeStr += GetRequestStreamServiceMethodCpp(sd, md);
         } else if (type == METHOD_TYPE::RESPONSE_STREAM) {
-            m_impl_code_str += GetResponseStreamServiceMethodCpp(sd, md);
+            m_implCodeStr += GetResponseStreamServiceMethodCpp(sd, md);
         } else if (type == METHOD_TYPE::BIDIRECTIONAL_STREAM) {
-            m_impl_code_str += GetBidirectionalStreamServiceMethodCpp(sd, md);
+            m_implCodeStr += GetBidirectionalStreamServiceMethodCpp(sd, md);
         }
     }
 }
@@ -962,20 +962,20 @@ static FlowbufSgl ToFlowbufSgl(UrpcSgl InSgl)
     return outStr;
 }
 
-void CppUrpcLProcessor::generate_tool_func_cpp()
+void CppUrpcLProcessor::GenerateToolFuncCpp()
 {
-    m_impl_code_str += GetToUrpcSglAndToFlowbufSgl();
+    m_implCodeStr += GetToUrpcSglAndToFlowbufSgl();
 }
 
-void CppUrpcLProcessor::generate_conditional_compilation_macros(int32_t index)
+void CppUrpcLProcessor::GenerateConditionalCompilationMacros(int32_t index)
 {
-    string upname = m_file_name;
+    string upname = m_fileName;
     (void)transform(upname.begin(), upname.end(), upname.begin(), ::toupper);
     if (index == FILE_BEGIN) {
-        m_head_code_str += "#ifndef XAMPLE_CPP_" + upname + "_URPC_FB_H\n";
-        m_head_code_str += "#define XAMPLE_CPP_" + upname + "_URPC_FB_H\n";
+        m_headCodeStr += "#ifndef XAMPLE_CPP_" + upname + "_URPC_FB_H\n";
+        m_headCodeStr += "#define XAMPLE_CPP_" + upname + "_URPC_FB_H\n";
     } else if (index == FILE_END) {
-        m_head_code_str += "#endif";
+        m_headCodeStr += "#endif";
     }
 }
 void CppUrpcLProcessor::generate_includes(const shared_ptr<FileDesc> fd)
@@ -983,35 +983,35 @@ void CppUrpcLProcessor::generate_includes(const shared_ptr<FileDesc> fd)
     std::string name = fd->get_name();
     // if file contains no message, no .fb.h files should be included
     if (fd->message_count() > 0) {
-        m_head_code_str += "#include \"" + name + ".fb.h\"\n";
+        m_headCodeStr += "#include \"" + name + ".fb.h\"\n";
     }
-    m_head_code_str += R"(#include <string>
+    m_headCodeStr += R"(#include <string>
 #include <iterator>
 #include "securec.h"
 #include "stdint.h"
 #include "urpc.h"
 
 )";
-    m_impl_code_str += CppCommon::get_fd_includes(*fd);
-    m_impl_code_str += "#include \"" + name + ".urpc.fb.h\"\n";
-    m_impl_code_str += R"(#include <cstdlib>
+    m_implCodeStr += CppCommon::get_fd_includes(*fd);
+    m_implCodeStr += "#include \"" + name + ".urpc.fb.h\"\n";
+    m_implCodeStr += R"(#include <cstdlib>
 #include <vector>
 
 )";
 }
 
-void CppUrpcLProcessor::generate_namespace(int32_t index)
+void CppUrpcLProcessor::GenerateNamespace(int32_t index)
 {
-    auto namespace_info = CppCommon::get_namespace_info(m_package);
+    auto namespace_info = CppCommon::GetNamespaceInfo(m_package);
     if (index == FILE_BEGIN) {
-        m_head_code_str += namespace_info.namespace_begin + "\n";
-        m_impl_code_str += namespace_info.namespace_begin + "\n";
-        m_impl_code_str += "using namespace flowbuf;\n";
-        m_impl_code_str += "using namespace Urpc;\n";
-        m_impl_code_str += "using namespace UrpcTransform;\n";
+        m_headCodeStr += namespace_info.namespaceBegin + "\n";
+        m_implCodeStr += namespace_info.namespaceBegin + "\n";
+        m_implCodeStr += "using namespace flowbuf;\n";
+        m_implCodeStr += "using namespace Urpc;\n";
+        m_implCodeStr += "using namespace UrpcTransform;\n";
     } else if (index == FILE_END) {
-        m_head_code_str += namespace_info.namespace_end;
-        m_impl_code_str += namespace_info.namespace_end;
+        m_headCodeStr += namespace_info.namespaceEnd;
+        m_implCodeStr += namespace_info.namespaceEnd;
     }
 }
 

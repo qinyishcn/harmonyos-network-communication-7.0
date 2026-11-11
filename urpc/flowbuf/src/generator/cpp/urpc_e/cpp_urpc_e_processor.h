@@ -28,29 +28,29 @@ namespace urpc_e {
 class CppUrpcEProcessor : public FlowBufProcessor<ServiceDesc> {
 public:
     explicit CppUrpcEProcessor(const std::shared_ptr<FileDesc> file_desc) : FlowBufProcessor(file_desc) {};
-    bool generate_code() override;
+    bool GenerateCode() override;
 
-    std::string get_head_code() const
+    std::string GetHeadCode() const
     {
-        return m_head_code_str;
+        return m_headCodeStr;
     }
 
-    std::string get_impl_code() const
+    std::string GetImplCode() const
     {
-        return m_impl_code_str;
+        return m_implCodeStr;
     }
 
 private:
-    std::string m_namespace_type_name;
-    std::string m_namespace_full_name;
+    std::string m_namespaceTypeName;
+    std::string m_namespaceFullName;
 
-    std::string m_head_code_str;
-    std::string m_impl_code_str;
+    std::string m_headCodeStr;
+    std::string m_implCodeStr;
 
     /* .h file */
     void generate_h(const std::shared_ptr<const ServiceDesc> service);
 
-    void generate_unary_stub(const std::shared_ptr<const ServiceDesc> service);
+    void GenerateUnaryStub(const std::shared_ptr<const ServiceDesc> service);
     void generate_unary_service(const std::shared_ptr<const ServiceDesc> service);
 
     void generate_stream_stub(const std::shared_ptr<MethodDesc> method);
@@ -62,35 +62,35 @@ private:
     void generate_method(const std::shared_ptr<const ServiceDesc> service,
         const std::shared_ptr<const MethodDesc> method);
 
-    void generate_unary_stub(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_async_unary_stub_tag(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name);
-    void generate_async_unary_stub_cq(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name, bool multiple);
-    void generate_async_unary_wrapper(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_unary_wrapper(const std::string& service_name, const std::string& method_name,
-     const std::string& req_name, const std::string& rsp_name);
+    void GenerateUnaryStub(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateAsyncUnaryStubTag(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName);
+    void GenerateAsyncUnaryStubCq(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName, bool multiple);
+    void GenerateAsyncUnaryWrapper(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateUnaryWrapper(const std::string& serviceName, const std::string& methodName,
+     const std::string& reqName, const std::string& rspName);
 
-    void generate_client_streaming_stub(const std::string service_name, const std::string method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_server_streaming_stub(const std::string service_name, const std::string method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_bidirectional_streaming_stub(const std::string service_name, const std::string method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_stream_stub(const std::string& service_name, const std::shared_ptr<const MethodDesc> method,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_client_streaming_wrapper(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_server_streaming_wrapper(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_bidirectional_streaming_wrapper(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_stream_wrapper(const std::string& service_name, const std::shared_ptr<const MethodDesc> method,
-        const std::string& req_name, const std::string& rsp_name);
-    void generate_common_unary_stub(const std::string& service_name, const std::string& method_name,
-        const std::string& req_name, const std::string& rsp_name, bool with_option);
+    void GenerateClientStreamingStub(const std::string serviceName, const std::string methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateServerStreamingStub(const std::string serviceName, const std::string methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateBidirectionalStreamingStub(const std::string serviceName, const std::string methodName,
+        const std::string& reqName, const std::string& rspName);
+    void generate_stream_stub(const std::string& serviceName, const std::shared_ptr<const MethodDesc> method,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateClientStreamingWrapper(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateServerStreamingWrapper(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateBidirectionalStreamingWrapper(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName);
+    void generate_stream_wrapper(const std::string& serviceName, const std::shared_ptr<const MethodDesc> method,
+        const std::string& reqName, const std::string& rspName);
+    void GenerateCommonUnaryStub(const std::string& serviceName, const std::string& methodName,
+        const std::string& reqName, const std::string& rspName, bool withOption);
 };
 }
 }

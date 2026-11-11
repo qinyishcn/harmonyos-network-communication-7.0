@@ -244,6 +244,7 @@ typedef enum EAT_RetransmissionType {
 #define HEAD_2_BYTES 0x4000
 #define ALL_4_BYTES 0xFFFFFFFF
 #define BITS_8 8
+#define BITS_32 32
 
 #define VAR_INT_1_BYTES_UPPER_LIMIT 0x40U
 #define VAR_INT_2_BYTES_UPPER_LIMIT 0x4000U
@@ -252,12 +253,12 @@ typedef enum EAT_RetransmissionType {
 
 static inline uint64_t EAT_Htonll(uint64_t value)
 {
-    return (((uint64_t)htonl(value & ALL_4_BYTES)) << 32) + (uint64_t)htonl((value >> 32) & ALL_4_BYTES);
+    return (((uint64_t)htonl(value & ALL_4_BYTES)) << BITS_32) + (uint64_t)htonl((value >> BITS_32) & ALL_4_BYTES);
 }
 
 static inline uint64_t EAT_Ntohll(uint64_t value)
 {
-    return (((uint64_t)ntohl(value & ALL_4_BYTES)) << 32) + (uint64_t)ntohl((value >> 32) & ALL_4_BYTES);
+    return (((uint64_t)ntohl(value & ALL_4_BYTES)) << BITS_32) + (uint64_t)ntohl((value >> BITS_32) & ALL_4_BYTES);
 }
 
 uint16_t EAT_EncodeVariableInt(uint64_t value, EAT_PacketBuffer *b);

@@ -32,60 +32,60 @@ public:
 private:
 
     // code frame
-    void generate_field_offset() final;
-    void generate_static_function() final;
-    void generate_raw_release_function() final;
-    void generate_field_function() final;
-    void generate_self_definition() final;
+    void GenerateFieldOffset() final;
+    void GenerateStaticFunction() final;
+    void GenerateRawReleaseFunction() final;
+    void GenerateFieldFunction() final;
+    void GenerateSelfDefinition() final;
 
-    void generate_param_construction();
+    void GenerateParamConstruction();
     void generate_default_param_limit(const shared_ptr<const FieldDesc>& field_desc,
-        string& param_default_str) const;
+        string& paramDefaultStr) const;
     void generate_default_param_construction(const shared_ptr<const FieldDesc>& field_desc,
-        string& param_default_str, string& param_default_body_str) const;
+        string& paramDefaultStr, string& paramDefaultBodyStr) const;
 
     void generate_vector_construction(const shared_ptr<const FieldDesc>& field_desc,
-        string& input_param, string& func_body_str) const;
+        string& inputParam, string& funcBodyStr) const;
     void generate_map_construction(const shared_ptr<const FieldDesc>& field_desc,
-        string& input_param, string& func_body_str) const;
+        string& inputParam, string& funcBodyStr) const;
     void generate_array_construction(const shared_ptr<const FieldDesc>& field_desc,
-        string& input_param, string& func_body_str) const;
+        string& inputParam, string& funcBodyStr) const;
     void generate_single_construction(const shared_ptr<const FieldDesc>& field_desc,
-        string& input_param, string& func_body_str, string& param_default_str,
-        string& param_default_body_str);
+        string& inputParam, string& funcBodyStr, string& paramDefaultStr,
+        string& paramDefaultBodyStr);
 
-    void generate_rawdata_vector_serialize(bool has_repeated_rawdata);
-    void generate_rawdata_serialize() final;
+    void GenerateRawdataVectorSerialize(bool hasRepeatedRawdata);
+    void GenerateRawdataSerialize() final;
     void generate_single_rawdata_serialize(const std::shared_ptr<FieldDesc>& field_desc);
-    void generate_single_nested_raw_serialize(const string& variable_type, const string& field_name);
-    void generate_repeated_rawdata_serialize(const std::shared_ptr<FieldDesc>& field_desc, bool& has_repeated_rawdata);
-    void generate_repeated_nested_raw_serialize(const string& variable_type, const string& field_name);
-    void generate_rawdata_deserialize() final;
+    void GenerateSingleNestedRawSerialize(const string& variableType, const string& fieldName);
+    void generate_repeated_rawdata_serialize(const std::shared_ptr<FieldDesc>& field_desc, bool& hasRepeatedRawdata);
+    void GenerateRepeatedNestedRawSerialize(const string& variableType, const string& fieldName);
+    void GenerateRawdataDeserialize() final;
     void generate_single_rawdata_deserialize(const std::shared_ptr<FieldDesc>& field_desc);
-    void generate_single_nested_raw_deserialize(const string& variable_type, const string& field_name);
+    void GenerateSingleNestedRawDeserialize(const string& variableType, const string& fieldName);
     void generate_repeated_rawdata_deserialize(const std::shared_ptr<FieldDesc>& field_desc);
-    void generate_repeated_nested_raw_deserialize(const string& variable_type, const string& field_name);
+    void GenerateRepeatedNestedRawDeserialize(const string& variableType, const string& fieldName);
 
     // function implement
     void generate_vector_code(const shared_ptr<const FieldDesc>& field_desc);
     void generate_map_code(const std::shared_ptr<const FieldDesc>& field_desc);
 
     string generate_field_checker(const shared_ptr<const FieldDesc>& field_desc,
-        const std::string& ret_str) const;
+        const std::string& retStr) const;
     void generator_size_code(const shared_ptr<const FieldDesc>& field_desc);
-    string generate_map_alloc_code(const string &store_kname, const string &store_vname,
-        const string &field_name) const;
-    string generate_string_map_set_key_gen_code() const;
+    string GenerateMapAllocCode(const string &storeKname, const string &storeVname,
+        const string &fieldName) const;
+    string GenerateStringMapSetKeyGenCode() const;
     string generate_string_map_get_key_gen_code(const shared_ptr<const FieldDesc>& field_desc,
-        const string &field_name, const string &default_val, const string &store_kname,
-        const string &store_vname) const;
+        const string &fieldName, const string &defaultVal, const string &storeKname,
+        const string &storeVname) const;
     void common_vector_set_generated_code(const shared_ptr<const FieldDesc>& field_desc, const string &type,
-    const string &set_code, const string &reset_code);
-    string check_handle_size(const string &field_name) const;
-    string vector_get_check_return(const string &field_name, const string &default_val) const;
+    const string &setCode, const string &resetCode);
+    string CheckHandleSize(const string &fieldName) const;
+    string VectorGetCheckReturn(const string &fieldName, const string &defaultVal) const;
 
     // deserialize raw related functions
-    void generate_deserialize_single_raw(std::string const& raw_field_name);
+    void GenerateDeserializeSingleRaw(std::string const& rawFieldName);
 
     void generate_single_raw_release_function(const shared_ptr<const FieldDesc>& field_desc);
     void generate_repeated_raw_release_function(const shared_ptr<const FieldDesc>& field_desc);
@@ -106,7 +106,7 @@ private:
     void generate_rawdata_vector_set_code(const std::shared_ptr<const FieldDesc>& field_desc);
 
     string generate_common_scalar_map_get_code(const std::shared_ptr<const FieldDesc>& field_desc,
-        const string &field_name, const string &store_kname, const string &store_vname, const string &key_name) const;
+        const string &fieldName, const string &storeKname, const string &storeVname, const string &keyName) const;
     void generate_scalar_map_scalar_set_code(const std::shared_ptr<const FieldDesc>& field_desc);
     void generate_scalar_map_string_set_code(const std::shared_ptr<const FieldDesc>& field_desc);
     void generate_scalar_map_bytes_set_code(const std::shared_ptr<const FieldDesc>& field_desc);

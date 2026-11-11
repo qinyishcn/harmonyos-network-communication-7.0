@@ -35,12 +35,6 @@
         }                                                        \
     } while (false)
 
-#define CURL_GET_TIME_INFO(curl, options, time, timeInfo) \
-    do {                                                  \
-        CURL_GET_INFO((curl), (options), &(time));        \
-        timeInfo.time = static_cast<double>(time);        \
-    } while (false)
-
 namespace OHOS::NetStackExt::Rcp {
 static constexpr const size_t STATUS_LINE_SIZE = 3;
 
@@ -184,7 +178,8 @@ uint32_t CurlResponseParser::Parse(const std::shared_ptr<Response> &response, st
             response->request_->configuration_.tracingConfiguration.httpEventsHandler.onTimeInfo) {
             response->timeInfo_ = timeInfo;
         }
-        RCP_LOGI("connect-only parse id=%{public}s dns=%{public}.0f connect=%{public}.0f tls=%{public}.0f total=%{public}.0f",
+        RCP_LOGI("connect-only parse id=%{public}s dns=%{public}.0f connect=%{public}.0f "
+                 "tls=%{public}.0f total=%{public}.0f",
                  response->request_->GetId().c_str(), timeInfo.nameLookUpTime, timeInfo.connectTime,
                  timeInfo.tlsHandshakeTime, timeInfo.totalTime);
         return static_cast<uint32_t>(CURLE_OK);
@@ -583,7 +578,8 @@ void CurlResponseParser::DumpPerformTime(const std::shared_ptr<Response> &respon
     }
     AddTimeInfo(timeInfo, response);
     RCP_LOGI(
-        "id=%{public}s, httpVer:%{public}s, method:%{public}s, size:%{public}" PRId64 ", statusCode: %{public}" PRId64 ". %{public}s",
+        "id=%{public}s, httpVer:%{public}s, method:%{public}s, size:%{public}" PRId64
+        ", statusCode: %{public}" PRId64 ". %{public}s",
         request->GetId().c_str(), response->httpVersion_.c_str(), request->GetMethod().c_str(), size,
         static_cast<int64_t>(response->statusCode_), response->rcpExtendResponseInfo_.ToStringForSucLog().c_str());
 }

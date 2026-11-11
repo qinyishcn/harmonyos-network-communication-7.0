@@ -21,7 +21,7 @@
 namespace OHOS::NetStackExt::RcpC {
 enum RcpRequestHandlerType { RCP_INTERCEPTOR_BASED_HANDLER, RCP_SESSION_BASED_HANDLER };
 
-enum Rcp_SyncRequestHandlerType {
+enum RcpSyncRequestHandlerType {
     RCP_INTERCEPTOR_BASED_SYNC_HANDLER,
     RCP_SESSION_BASED_SYNC_HANDLER
 };
@@ -51,7 +51,7 @@ struct RcpHttpRequestHandler {
 
 // Rcp_SyncRequestHandler.syncRequestHandlerPrivate is RcpSyncHttpRequestHandler
 struct RcpSyncHttpRequestHandler {
-    Rcp_SyncRequestHandlerType type;
+    RcpSyncRequestHandlerType type;
     union {
         RcpInterceptorSyncHandlerParam *interceptorSyncHandlerParam;
         RcpSessionHandlerParam *sessionHandlerParam;

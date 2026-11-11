@@ -75,7 +75,7 @@ static int64_t AddProcessor()
 {
     ReportConfig config;
     config.name = "ha_app_event";
-    config.appId = ""; // TODO: change to opensource interface
+    config.appId = ""; // Use the default application id.
     config.routeInfo = "AUTO";
     config.triggerCond.timeout = TRIGGER_INTERVAL_S;
     config.triggerCond.row = TRIGGER_BATCH_SIZE;

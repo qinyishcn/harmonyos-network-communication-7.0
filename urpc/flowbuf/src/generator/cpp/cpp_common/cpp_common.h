@@ -25,14 +25,14 @@ namespace flowbuf {
 class CppCommon {
 public:
     struct PkgNamespace {
-        std::string namespace_begin;
-        std::string namespace_end;
+        std::string namespaceBegin;
+        std::string namespaceEnd;
     };
 
     static std::string get_fd_includes(const FileDesc &fd);
 
     // get current package namespace info. package a.b will be generated as namespace a { namespace b { ... } }
-    static PkgNamespace get_namespace_info(const std::string &package_str);
+    static PkgNamespace GetNamespaceInfo(const std::string &packageStr);
 
     // get service request and response type. return type includes namespace info
     static std::string get_service_request_type(const std::shared_ptr<const MethodDesc>& method_desc);
@@ -45,26 +45,26 @@ public:
     static std::string get_variable_type(const std::shared_ptr<const MapDesc>& map_desc);
 
     // here we generate inner type like out.inner as outer_inner
-    static std::string get_real_full_name(const std::string& fullname);
+    static std::string GetRealFullName(const std::string& fullname);
 
     // get typename. if type is inner type, replace . with _
-    static std::string get_typename(const std::string& defiend_name);
+    static std::string GetTypename(const std::string& defiendName);
 
     // get namespce form package, replace . in package with ::
-    static std::string get_namespace(const std::string& defiend_package);
+    static std::string GetNamespace(const std::string& defiendPackage);
 
-    static std::string get_enum_prefix(const std::string& fullname);
+    static std::string GetEnumPrefix(const std::string& fullname);
 
-    static std::string generate_memcpy_code(int n, const std::string dst, const std::string dst_max,
+    static std::string GenerateMemcpyCode(int n, const std::string dst, const std::string dstMax,
         const std::string src, const std::string count, const std::string ret);
 
-    static std::string generate_memset_code(int n, const std::string dst, const std::string dst_max,
+    static std::string GenerateMemsetCode(int n, const std::string dst, const std::string dstMax,
         const std::string c, const std::string count, const std::string ret);
 
-    static std::string generate_copyright();
+    static std::string GenerateCopyright();
 
 private:
-    static std::string get_real_typename(bool is_import, const std::string& package, const std::string& name);
+    static std::string GetRealTypename(bool isImport, const std::string& package, const std::string& name);
 };
 
 }

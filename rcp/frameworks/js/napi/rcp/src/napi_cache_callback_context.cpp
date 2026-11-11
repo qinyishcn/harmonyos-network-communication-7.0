@@ -41,8 +41,7 @@ static void RegisterEnvironment(napi_env env)
         return;
     }
 
-
-    static auto finalizeEnvironment = +[](napi_env env, void *finalize_data, void *finalize_hint) {
+    static auto finalizeEnvironment = +[](napi_env env, void *finalizeData, void *finalizeHint) {
         std::lock_guard lock(environmentsListAccessMutex_);
         liveEnvironments_.erase(env);
     };

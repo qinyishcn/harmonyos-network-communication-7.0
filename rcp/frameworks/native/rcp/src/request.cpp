@@ -126,7 +126,8 @@ void Request::AssociateData(const std::any &data)
     associatedData_ = data;
 }
 
-void Request::SetCookiesIdentifier(std::string &&identifier) {
+void Request::SetCookiesIdentifier(std::string &&identifier)
+{
     cookieRepoIdentifier_ = identifier;
 }
 
@@ -134,7 +135,8 @@ void Request::SetSessionPathPreference(PathPreference &&pathPreference)
 {
     configuration_.transferConfiguration.sessionPathPreference = pathPreference;
 }
-std::string &Request::GetCookieRepoIdent() {
+std::string &Request::GetCookieRepoIdent()
+{
     return cookieRepoIdentifier_;
 }
 

@@ -22,11 +22,11 @@ using namespace std;
 namespace flowbuf {
 namespace urpc_d {
 
-bool CppUrpcDProcessor::generate_code()
+bool CppUrpcDProcessor::GenerateCode()
 {
-    std::string package_name = m_file->get_package();
-    m_namespace_type_name = CppCommon::get_typename(package_name);
-    m_namespace_full_name = CppCommon::get_namespace(package_name);
+    std::string packageName = m_file->get_package();
+    m_namespaceTypeName = CppCommon::GetTypename(packageName);
+    m_namespaceFullName = CppCommon::GetNamespace(packageName);
 
     for (uint32_t i = 0; i < m_file->service_count(); i++) {
         shared_ptr<ServiceDesc> service = m_file->lookup_service(i);
@@ -42,46 +42,46 @@ bool CppUrpcDProcessor::generate_code()
 
 void CppUrpcDProcessor::generate_stream_stub(const shared_ptr<MethodDesc> method)
 {
-    bool client_s = method->is_stream(MethodDesc::TYPE_REQUEST);
-    bool server_s = method->is_stream(MethodDesc::TYPE_REPLY);
-    string rsp_name = CppCommon::get_service_reply_type(method);
-    string method_name = method->get_name();
-    string req_name = CppCommon::get_service_request_type(method);
-    if (client_s && !server_s) {
-        m_head_code_str += "        ::urpc::ClientStreamWriter<" + req_name + ", " + rsp_name + "> *" + method_name +
-            "(" + rsp_name + " **rsp);\n";
-        m_head_code_str += "        ::urpc::ClientStreamWriter<" + req_name + ", " + rsp_name + "> *" + method_name +
-            "(" + rsp_name + " **rsp, ::urpc::MessageOption &option);\n\n";
-    } else if (!client_s && server_s) {
-        m_head_code_str += "        ::urpc::ClientStreamReader<" +  rsp_name + "> *" + method_name +
-            "(" + req_name + " *req);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReader<" + rsp_name + "> *" + method_name +
-            "(" + req_name + " *req, ::urpc::MessageOption &option);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReader<"  + rsp_name + "> *" + method_name +
-            "_cq(" + req_name + " *req, ::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReader<"  + rsp_name + "> *" + method_name + "_cq(" +
-            req_name + " *req, ::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status," +
+    bool clientS = method->is_stream(MethodDesc::TYPE_REQUEST);
+    bool serverS = method->is_stream(MethodDesc::TYPE_REPLY);
+    string rspName = CppCommon::get_service_reply_type(method);
+    string methodName = method->get_name();
+    string reqName = CppCommon::get_service_request_type(method);
+    if (clientS && !serverS) {
+        m_headCodeStr += "        ::urpc::ClientStreamWriter<" + reqName + ", " + rspName + "> *" + methodName +
+            "(" + rspName + " **rsp);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamWriter<" + reqName + ", " + rspName + "> *" + methodName +
+            "(" + rspName + " **rsp, ::urpc::MessageOption &option);\n\n";
+    } else if (!clientS && serverS) {
+        m_headCodeStr += "        ::urpc::ClientStreamReader<" +  rspName + "> *" + methodName +
+            "(" + reqName + " *req);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamReader<" + rspName + "> *" + methodName +
+            "(" + reqName + " *req, ::urpc::MessageOption &option);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamReader<"  + rspName + "> *" + methodName +
+            "_cq(" + reqName + " *req, ::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamReader<"  + rspName + "> *" + methodName + "_cq(" +
+            reqName + " *req, ::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status," +
             " ::urpc::MessageOption &option);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReader<"  + rsp_name + "> *" + method_name + "_multicq(" +
-            req_name + " *req, ::urpc::MultipleCompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReader<"  + rsp_name + "> *" + method_name + "_multicq(" +
-            req_name + " *req, ::urpc::MultipleCompletionQueue *cq, void *user_ctx," +
+        m_headCodeStr += "        ::urpc::ClientStreamReader<"  + rspName + "> *" + methodName + "_multicq(" +
+            reqName + " *req, ::urpc::MultipleCompletionQueue *cq, void *user_ctx, ::urpc::Status *user_status);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamReader<"  + rspName + "> *" + methodName + "_multicq(" +
+            reqName + " *req, ::urpc::MultipleCompletionQueue *cq, void *user_ctx," +
             " ::urpc::Status *user_status, ::urpc::MessageOption &option);\n\n";
-    } else if (client_s && server_s) {
-        m_head_code_str += "        ::urpc::ClientStreamReaderWriter<" + req_name +
-            ", " + rsp_name + "> *" + method_name + "(void);\n";
-        m_head_code_str += "        ::urpc::ClientStreamReaderWriter<" + req_name +
-            ", " + rsp_name + "> *" + method_name +
+    } else if (clientS && serverS) {
+        m_headCodeStr += "        ::urpc::ClientStreamReaderWriter<" + reqName +
+            ", " + rspName + "> *" + methodName + "(void);\n";
+        m_headCodeStr += "        ::urpc::ClientStreamReaderWriter<" + reqName +
+            ", " + rspName + "> *" + methodName +
             "(::urpc::MessageOption &option);\n\n";
     }
 }
 
-void CppUrpcDProcessor::generate_unary_stub(const shared_ptr<const ServiceDesc> service)
+void CppUrpcDProcessor::GenerateUnaryStub(const shared_ptr<const ServiceDesc> service)
 {
-    m_head_code_str += "    class Stub final : public ::urpc::internal::StubInterface {\n";
-    m_head_code_str += "    public:\n";
-    m_head_code_str += "        Stub(::urpc::Session *s) : StubInterface(s) {}\n";
-    m_head_code_str += "        Stub(::urpc::Session *s, ::urpc::StubOption &option) : StubInterface(s, option) {}\n\n";
+    m_headCodeStr += "    class Stub final : public ::urpc::internal::StubInterface {\n";
+    m_headCodeStr += "    public:\n";
+    m_headCodeStr += "        Stub(::urpc::Session *s) : StubInterface(s) {}\n";
+    m_headCodeStr += "        Stub(::urpc::Session *s, ::urpc::StubOption &option) : StubInterface(s, option) {}\n\n";
 
     for (uint32_t i = 0; i < service->method_count(); i++) {
         shared_ptr<MethodDesc> method = service->lookup_method(i);
@@ -91,50 +91,50 @@ void CppUrpcDProcessor::generate_unary_stub(const shared_ptr<const ServiceDesc> 
         }
         string request_type = CppCommon::get_service_request_type(method);
         string reply_type =  CppCommon::get_service_reply_type(method);
-        string method_name = method->get_name();
-        m_head_code_str += "        ::urpc::Status " + method_name + "(" +
+        string methodName = method->get_name();
+        m_headCodeStr += "        ::urpc::Status " + methodName + "(" +
             request_type + " *req, " + reply_type + " **rsp);\n";
-        m_head_code_str += "        ::urpc::Status " + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status " + methodName + "(" +
             request_type + " *req, " + reply_type + " **rsp, ::urpc::MessageOption &option);\n";
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" +
             request_type + " *req, ::urpc::AsyncClientUnaryTag *tag);\n";
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" +
             request_type + " *req, ::urpc::AsyncClientUnaryTag *tag, ::urpc::MessageOption &option);\n";
 
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" +
             request_type + " *req, " + reply_type + " **rsp, " +
             "::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *status);\n";
 
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" +
             request_type + " *req, " + reply_type + " **rsp, " +
             "::urpc::CompletionQueue *cq, void *user_ctx, ::urpc::Status *status, ::urpc::MessageOption &option);\n";
 
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" + request_type + " *req, " + reply_type +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" + request_type + " *req, " + reply_type +
             " **rsp, ::urpc::MultipleCompletionQueue *cq, void *user_ctx, ::urpc::Status *status);\n";
 
-        m_head_code_str += "        ::urpc::Status Async" + method_name + "(" +
+        m_headCodeStr += "        ::urpc::Status Async" + methodName + "(" +
             request_type + " *req, " + reply_type + " **rsp, " + "::urpc::MultipleCompletionQueue *cq, " +
             "void *user_ctx, ::urpc::Status *status, ::urpc::MessageOption &option);\n";
 
-        m_head_code_str += "\n";
+        m_headCodeStr += "\n";
     }
-    m_head_code_str += "    };\n\n";
+    m_headCodeStr += "    };\n\n";
 }
 
 void CppUrpcDProcessor::generate_stream_service(const shared_ptr<MethodDesc> method)
 {
-    bool client_s = method->is_stream(MethodDesc::TYPE_REQUEST);
-    bool server_s = method->is_stream(MethodDesc::TYPE_REPLY);
-    if (client_s && !server_s) {
-        m_head_code_str += "        virtual ::urpc::Status " + method->get_name() + "(::urpc::ServerStreamReader<"  +
+    bool clientS = method->is_stream(MethodDesc::TYPE_REQUEST);
+    bool serverS = method->is_stream(MethodDesc::TYPE_REPLY);
+    if (clientS && !serverS) {
+        m_headCodeStr += "        virtual ::urpc::Status " + method->get_name() + "(::urpc::ServerStreamReader<"  +
             CppCommon::get_service_request_type(method) + "> *reader, " +
             CppCommon::get_service_reply_type(method) + " **rsp) = 0;\n";
-    } else if (!client_s && server_s) {
-        m_head_code_str += "        virtual ::urpc::Status " + method->get_name() + "(" +
+    } else if (!clientS && serverS) {
+        m_headCodeStr += "        virtual ::urpc::Status " + method->get_name() + "(" +
             CppCommon::get_service_request_type(method) + " *req, ::urpc::ServerStreamWriter<" +
             CppCommon::get_service_reply_type(method) + "> *writer) = 0;\n";
-    } else if (client_s && server_s) {
-        m_head_code_str += "        virtual ::urpc::Status " + method->get_name() +
+    } else if (clientS && serverS) {
+        m_headCodeStr += "        virtual ::urpc::Status " + method->get_name() +
             "(::urpc::ServerStreamReaderWriter<" + CppCommon::get_service_request_type(method) + ", " +
             CppCommon::get_service_reply_type(method) + "> *rw) = 0;\n";
     }
@@ -142,99 +142,99 @@ void CppUrpcDProcessor::generate_stream_service(const shared_ptr<MethodDesc> met
 
 void CppUrpcDProcessor::generate_unary_service(const shared_ptr<const ServiceDesc> service)
 {
-    m_head_code_str += "    class Service : public ::urpc::Service {\n";
-    m_head_code_str += "    public:\n";
-    m_head_code_str += "        virtual ~Service();\n";
-    m_head_code_str += "        Service();\n";
-    m_head_code_str += "        Service(::urpc::ServiceOption &option);\n";
+    m_headCodeStr += "    class Service : public ::urpc::Service {\n";
+    m_headCodeStr += "    public:\n";
+    m_headCodeStr += "        virtual ~Service();\n";
+    m_headCodeStr += "        Service();\n";
+    m_headCodeStr += "        Service(::urpc::ServiceOption &option);\n";
     std::string wrapper = "";
 
     for (uint32_t i = 0; i < service->method_count(); i++) {
         shared_ptr<MethodDesc> method = service->lookup_method(i);
         if (method->is_async()) {
-            m_head_code_str += "        virtual ::urpc::Status " + method->get_name() + "(" +
+            m_headCodeStr += "        virtual ::urpc::Status " + method->get_name() + "(" +
                 CppCommon::get_service_request_type(method) + " *req, ::urpc::AsyncServerUnaryWriter<" +
                 CppCommon::get_service_reply_type(method) + "> *writer) = 0;\n";
-            wrapper += "void " + m_namespace_type_name + "_" + service->get_name() + "_" + method->get_name() +
+            wrapper += "void " + m_namespaceTypeName + "_" + service->get_name() + "_" + method->get_name() +
                 "Wrapper(struct urpc_sgl *req, void *arg, void *ctx);\n";
         } else if (method->is_stream(MethodDesc::TYPE_REQUEST) ||
                    method->is_stream(MethodDesc::TYPE_REPLY)) {
             generate_stream_service(method);
-            wrapper += "void " + m_namespace_type_name + "_" + service->get_name() + "_" + method->get_name() +
+            wrapper += "void " + m_namespaceTypeName + "_" + service->get_name() + "_" + method->get_name() +
                 "Wrapper(struct urpc_sgl *req, void *arg, void *ctx);\n";
         } else {
-            m_head_code_str += "        virtual ::urpc::Status " + method->get_name() + "(" +
+            m_headCodeStr += "        virtual ::urpc::Status " + method->get_name() + "(" +
                 CppCommon::get_service_request_type(method) + " *req, " +
                 CppCommon::get_service_reply_type(method) + " **rsp, ::urpc::ServerUnaryCtx *ctx) = 0;\n";
-            wrapper += "void " + m_namespace_type_name + "_" + service->get_name() + "_" + method->get_name() +
+            wrapper += "void " + m_namespaceTypeName + "_" + service->get_name() + "_" + method->get_name() +
                 "Wrapper(struct urpc_sgl *req, void *arg, struct urpc_sgl *rsp, void *ctx);\n";
         }
     }
-    m_head_code_str += "    };\n};\n\n";
+    m_headCodeStr += "    };\n};\n\n";
 
-    m_head_code_str += "#ifdef __cplusplus\n"
+    m_headCodeStr += "#ifdef __cplusplus\n"
         "extern \"C\" {\n"
         "#endif\n";
-    m_head_code_str += wrapper;
-    m_head_code_str += "#ifdef __cplusplus\n"
+    m_headCodeStr += wrapper;
+    m_headCodeStr += "#ifdef __cplusplus\n"
         "}\n"
         "#endif\n";
 }
 
 void CppUrpcDProcessor::generate_h(const shared_ptr<const ServiceDesc> service)
 {
-    std::string service_name = service->get_name();
-    m_head_code_str += "class " + service_name + " final {\n";
-    m_head_code_str += "public:\n";
-    generate_unary_stub(service);
+    std::string serviceName = service->get_name();
+    m_headCodeStr += "class " + serviceName + " final {\n";
+    m_headCodeStr += "public:\n";
+    GenerateUnaryStub(service);
     generate_unary_service(service);
-    m_head_code_str += "\n";
+    m_headCodeStr += "\n";
 }
 
-void CppUrpcDProcessor::generate_async_unary_stub_tag(const std::string& service_name, const std::string& method_name,
-    const std::string& req_name)
+void CppUrpcDProcessor::GenerateAsyncUnaryStubTag(const std::string& serviceName, const std::string& methodName,
+    const std::string& reqName)
 {
-    std::string async_unary_stub_tag_start = R"({
+    std::string asyncUnaryStubTagStart = R"({
     if (tag == nullptr) {
         ::urpc::internal::CHelper::LogWarn((char *) "Tag is nullptr.");
         return ::urpc::Status(-EINVAL);
     }
     ::urpc::internal::AsyncClientUnaryTagInterface *tag_ = (::urpc::internal::AsyncClientUnaryTagInterface *)tag;
 )";
-    std::string async_unary_stub_tag_end = R"(    return ::urpc::Status(status);
+    std::string asyncUnaryStubTagEnd = R"(    return ::urpc::Status(status);
 }
 
 )";
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::Async" + method_name + "(" +
-        req_name + " *req, ::urpc::AsyncClientUnaryTag *tag)\n";
-    m_impl_code_str += async_unary_stub_tag_start;
-    m_impl_code_str += "    ::urpc::MessageOption option(option_);\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::Async" + methodName + "(" +
+        reqName + " *req, ::urpc::AsyncClientUnaryTag *tag)\n";
+    m_implCodeStr += asyncUnaryStubTagStart;
+    m_implCodeStr += "    ::urpc::MessageOption option(option_);\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    int32_t status = tag_->AsyncStubMethod(s_, name.c_str(), req, option, option_);\n";
-    m_impl_code_str += async_unary_stub_tag_end;
+    m_implCodeStr += "    int32_t status = tag_->AsyncStubMethod(s_, name.c_str(), req, option, option_);\n";
+    m_implCodeStr += asyncUnaryStubTagEnd;
 
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::Async" + method_name + "(" +
-        req_name + " *req, ::urpc::AsyncClientUnaryTag *tag, ::urpc::MessageOption &option)\n";
-    m_impl_code_str += async_unary_stub_tag_start;
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::Async" + methodName + "(" +
+        reqName + " *req, ::urpc::AsyncClientUnaryTag *tag, ::urpc::MessageOption &option)\n";
+    m_implCodeStr += asyncUnaryStubTagStart;
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    int32_t status = tag_->AsyncStubMethod(s_, name.c_str(), req, option, option_);\n";
-    m_impl_code_str += async_unary_stub_tag_end;
+    m_implCodeStr += "    int32_t status = tag_->AsyncStubMethod(s_, name.c_str(), req, option, option_);\n";
+    m_implCodeStr += asyncUnaryStubTagEnd;
 }
 
-void CppUrpcDProcessor::generate_async_unary_stub_cq(const std::string& service_name, const std::string& method_name,
-    const std::string& req_name, const std::string& rsp_name, bool multiple)
+void CppUrpcDProcessor::GenerateAsyncUnaryStubCq(const std::string& serviceName, const std::string& methodName,
+    const std::string& reqName, const std::string& rspName, bool multiple)
 {
-    std::string cq_str = multiple ? "MultipleCompletionQueue" : "CompletionQueue";
-    std::string async_unary_stub_cq_start = "{\n"
-    "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name + "\";\n" +
+    std::string cqStr = multiple ? "MultipleCompletionQueue" : "CompletionQueue";
+    std::string asyncUnaryStubCqStart = "{\n"
+    "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName + "\";\n" +
     R"(    if (cq == nullptr) {
         ::urpc::internal::CHelper::LogWarn((char *) "CQ is nullptr.");
         return ::urpc::Status(-EINVAL);
     }
     ::urpc::internal::RequestInfo req_info = {0};
-    req_info.deserialize_ptr = new ::urpc::internal::WrapperDeserialize<)" + rsp_name + R"(>();
+    req_info.deserialize_ptr = new ::urpc::internal::WrapperDeserialize<)" + rspName + R"(>();
     req_info.response_ptr = (::urpc::internal::GenericDeserialize **)rsp;
     req_info.status_ptr = user_status;
     req_info.user_ctx = user_ctx;
@@ -242,31 +242,31 @@ void CppUrpcDProcessor::generate_async_unary_stub_cq(const std::string& service_
     req_info.server_stream = false;
     req_info.interceptor = this->get_interceptor();
 )";
-    std::string async_unary_stub_cq_end = R"(    return ::urpc::Status(status);
+    std::string asyncUnaryStubCqEnd = R"(    return ::urpc::Status(status);
 }
 
 )";
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::Async" + method_name + "(" +
-        req_name + " *req, " + rsp_name + " **rsp, " +
-        "::urpc::" + cq_str + " *cq, void *user_ctx, ::urpc::Status *user_status)\n";
-    m_impl_code_str += async_unary_stub_cq_start;
-    m_impl_code_str += "    ::urpc::MessageOption option(option_);\n";
-    m_impl_code_str += "    int32_t status = cq->AsyncStubMethod(s_, name.c_str(), req, req_info, option, option_);\n";
-    m_impl_code_str += async_unary_stub_cq_end;
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::Async" + methodName + "(" +
+        reqName + " *req, " + rspName + " **rsp, " +
+        "::urpc::" + cqStr + " *cq, void *user_ctx, ::urpc::Status *user_status)\n";
+    m_implCodeStr += asyncUnaryStubCqStart;
+    m_implCodeStr += "    ::urpc::MessageOption option(option_);\n";
+    m_implCodeStr += "    int32_t status = cq->AsyncStubMethod(s_, name.c_str(), req, req_info, option, option_);\n";
+    m_implCodeStr += asyncUnaryStubCqEnd;
 
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::Async" + method_name + "(" +
-        req_name + " *req, " + rsp_name + " **rsp, " +
-        "::urpc::" + cq_str +" *cq, void *user_ctx, ::urpc::Status *user_status, ::urpc::MessageOption &option)\n";
-    m_impl_code_str += async_unary_stub_cq_start;
-    m_impl_code_str += "    int32_t status = cq->AsyncStubMethod(s_, name.c_str(), req, req_info, option, option_);\n";
-    m_impl_code_str += async_unary_stub_cq_end;
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::Async" + methodName + "(" +
+        reqName + " *req, " + rspName + " **rsp, " +
+        "::urpc::" + cqStr +" *cq, void *user_ctx, ::urpc::Status *user_status, ::urpc::MessageOption &option)\n";
+    m_implCodeStr += asyncUnaryStubCqStart;
+    m_implCodeStr += "    int32_t status = cq->AsyncStubMethod(s_, name.c_str(), req, req_info, option, option_);\n";
+    m_implCodeStr += asyncUnaryStubCqEnd;
 }
 
 
-void CppUrpcDProcessor::generate_unary_stub(const std::string& service_name, const std::string& method_name,
-    const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateUnaryStub(const std::string& serviceName, const std::string& methodName,
+    const std::string& reqName, const std::string& rspName)
 {
-    std::string common_str =
+    std::string commonStr =
         "    if (status != 0) {\n"
         "        ::urpc::internal::CHelper::LogWarn((char *)\"Error status.\");\n"
         "        return ::urpc::Status(status);\n"
@@ -280,74 +280,74 @@ void CppUrpcDProcessor::generate_unary_stub(const std::string& service_name, con
         "        return ::urpc::Status::INTERCEPT_ERR;\n"
         "    }\n"
         "    ::urpc::internal::MetadataHelper::RemoveMetadata(&rsp_sgl);\n"
-        "    *rsp = " + rsp_name + "::deserialize((void *)&rsp_sgl);\n"
+        "    *rsp = " + rspName + "::deserialize((void *)&rsp_sgl);\n"
         "    if (*rsp == nullptr) {\n"
         "        ::urpc::internal::CHelper::FreeSgl(&rsp_sgl);\n"
-        "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + rsp_name +
-        " in [" + service_name + "::" + method_name + "].\");\n"
+        "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + rspName +
+        " in [" + serviceName + "::" + methodName + "].\");\n"
         "        return ::urpc::Status(-1);\n"
         "    }\n\n"
         "    return ::urpc::Status::OK;\n"
         "}\n\n";
 
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::" + method_name + "(" +
-        req_name + " *req, " + rsp_name + " **rsp)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    int32_t status;\n";
-    m_impl_code_str += "    struct urpc_sgl rsp_sgl;\n";
-    m_impl_code_str += "    struct urpc_sge rsp_sge[URPC_SGE_NUM] = {0};\n";
-    m_impl_code_str += "    rsp_sgl.sge_num = URPC_SGE_NUM;\n";
-    m_impl_code_str += "    rsp_sgl.sge = rsp_sge;\n";
-    m_impl_code_str += "    if (rsp == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"Response is nullptr.\");\n";
-    m_impl_code_str += "        return ::urpc::Status(-1);\n";
-    m_impl_code_str += "    }\n\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" +
-        method_name + "\";\n";
-    m_impl_code_str += "    status = StubMethod(name.c_str(), req, &rsp_sgl);\n";
-    m_impl_code_str += common_str;
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::" + methodName + "(" +
+        reqName + " *req, " + rspName + " **rsp)\n";
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    int32_t status;\n";
+    m_implCodeStr += "    struct urpc_sgl rsp_sgl;\n";
+    m_implCodeStr += "    struct urpc_sge rsp_sge[URPC_SGE_NUM] = {0};\n";
+    m_implCodeStr += "    rsp_sgl.sge_num = URPC_SGE_NUM;\n";
+    m_implCodeStr += "    rsp_sgl.sge = rsp_sge;\n";
+    m_implCodeStr += "    if (rsp == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"Response is nullptr.\");\n";
+    m_implCodeStr += "        return ::urpc::Status(-1);\n";
+    m_implCodeStr += "    }\n\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" +
+        methodName + "\";\n";
+    m_implCodeStr += "    status = StubMethod(name.c_str(), req, &rsp_sgl);\n";
+    m_implCodeStr += commonStr;
 
-    m_impl_code_str += "::urpc::Status " + service_name + "::Stub::" + method_name + "(" +
-        req_name + " *req, " + rsp_name + " **rsp, ::urpc::MessageOption &option)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    int32_t status;\n";
-    m_impl_code_str += "    struct urpc_sgl rsp_sgl;\n";
-    m_impl_code_str += "    struct urpc_sge rsp_sge[URPC_SGE_NUM] = {0};\n";
-    m_impl_code_str += "    rsp_sgl.sge_num = URPC_SGE_NUM;\n";
-    m_impl_code_str += "    rsp_sgl.sge = rsp_sge;\n";
-    m_impl_code_str += "    if (rsp == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"Response is nullptr.\");\n";
-    m_impl_code_str += "        return ::urpc::Status(-1);\n";
-    m_impl_code_str += "    }\n\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" +
-        method_name + "\";\n";
-    m_impl_code_str += "    status = StubMethod(name.c_str(), req, &rsp_sgl, option);\n";
-    m_impl_code_str += common_str;
+    m_implCodeStr += "::urpc::Status " + serviceName + "::Stub::" + methodName + "(" +
+        reqName + " *req, " + rspName + " **rsp, ::urpc::MessageOption &option)\n";
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    int32_t status;\n";
+    m_implCodeStr += "    struct urpc_sgl rsp_sgl;\n";
+    m_implCodeStr += "    struct urpc_sge rsp_sge[URPC_SGE_NUM] = {0};\n";
+    m_implCodeStr += "    rsp_sgl.sge_num = URPC_SGE_NUM;\n";
+    m_implCodeStr += "    rsp_sgl.sge = rsp_sge;\n";
+    m_implCodeStr += "    if (rsp == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"Response is nullptr.\");\n";
+    m_implCodeStr += "        return ::urpc::Status(-1);\n";
+    m_implCodeStr += "    }\n\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" +
+        methodName + "\";\n";
+    m_implCodeStr += "    status = StubMethod(name.c_str(), req, &rsp_sgl, option);\n";
+    m_implCodeStr += commonStr;
 }
 
-void CppUrpcDProcessor::generate_client_streaming_stub(const std::string service_name,
-    const std::string method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateClientStreamingStub(const std::string serviceName,
+    const std::string methodName, const std::string& reqName, const std::string& rspName)
 {
     std::string head;
-    std::string head_op;
+    std::string headOp;
     std::string tail;
-    std::string full_name = m_namespace_full_name + "::" + service_name + "::" + method_name;
-    head += "::urpc::ClientStreamWriter<" + req_name + ", " + rsp_name + "> *" + service_name + "::Stub::" +
-        method_name + "(" + rsp_name + " **rsp)\n";
+    std::string fullName = m_namespaceFullName + "::" + serviceName + "::" + methodName;
+    head += "::urpc::ClientStreamWriter<" + reqName + ", " + rspName + "> *" + serviceName + "::Stub::" +
+        methodName + "(" + rspName + " **rsp)\n";
     head += "{\n";
     head += "    ::urpc::MessageOption option(option_);\n";
 
-    head_op += "::urpc::ClientStreamWriter<" + req_name + ", " + rsp_name + "> *" + service_name + "::Stub::" +
-        method_name + "(" + rsp_name + " **rsp, ::urpc::MessageOption &option)\n";
-    head_op += "{\n";
+    headOp += "::urpc::ClientStreamWriter<" + reqName + ", " + rspName + "> *" + serviceName + "::Stub::" +
+        methodName + "(" + rspName + " **rsp, ::urpc::MessageOption &option)\n";
+    headOp += "{\n";
 
     tail += R"(    if (rsp == nullptr) {
         ::urpc::internal::CHelper::LogWarn((char *) "Response is nullptr.");
         return nullptr;
     }
     )";
-    tail += "    std::string name = \"" + full_name + "\";\n";
-    tail += "    " + req_name + " *req = nullptr;\n\n";
+    tail += "    std::string name = \"" + fullName + "\";\n";
+    tail += "    " + reqName + " *req = nullptr;\n\n";
 
     tail += "    int32_t rsn;\n";
 
@@ -366,31 +366,31 @@ void CppUrpcDProcessor::generate_client_streaming_stub(const std::string service
     tail += "    }\n\n";
     tail += "    tri->AddRef();\n";
 
-    tail += "    return ::urpc::internal::ClientStreamWriterBuilder<" + req_name + ", " + rsp_name +
+    tail += "    return ::urpc::internal::ClientStreamWriterBuilder<" + reqName + ", " + rspName +
         ">::Create(s_, tri, rsp, rsn, name, option, option_);\n";
     tail += "}\n\n";
 
-    m_impl_code_str += head + tail;
-    m_impl_code_str += head_op + tail;
+    m_implCodeStr += head + tail;
+    m_implCodeStr += headOp + tail;
 }
 
-void CppUrpcDProcessor::generate_server_streaming_stub(const std::string service_name,
-    const std::string method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateServerStreamingStub(const std::string serviceName,
+    const std::string methodName, const std::string& reqName, const std::string& rspName)
 {
     std::string head;
-    std::string head_op;
+    std::string headOp;
     std::string tail;
-    std::string full_name = m_namespace_full_name + "::" + service_name + "::" + method_name;
-    head += "::urpc::ClientStreamReader<"  + rsp_name + "> *" + service_name + "::Stub::" + method_name + "(" +
-        req_name + " *req)\n";
+    std::string fullName = m_namespaceFullName + "::" + serviceName + "::" + methodName;
+    head += "::urpc::ClientStreamReader<"  + rspName + "> *" + serviceName + "::Stub::" + methodName + "(" +
+        reqName + " *req)\n";
     head += "{\n";
     head += "    ::urpc::MessageOption option(option_);\n";
 
-    head_op += "::urpc::ClientStreamReader<"  + rsp_name + "> *" + service_name + "::Stub::" + method_name + "("
-        + req_name + " *req, ::urpc::MessageOption &option)\n";
-    head_op += "{\n";
+    headOp += "::urpc::ClientStreamReader<"  + rspName + "> *" + serviceName + "::Stub::" + methodName + "("
+        + reqName + " *req, ::urpc::MessageOption &option)\n";
+    headOp += "{\n";
 
-    tail += "    std::string name = \"" + full_name + "\";";
+    tail += "    std::string name = \"" + fullName + "\";";
     tail += R"(
     int32_t status;
 
@@ -400,8 +400,8 @@ void CppUrpcDProcessor::generate_server_streaming_stub(const std::string service
     }
     )";
 
-    tail += "::urpc::ClientStreamReader<"  + rsp_name + "> *reader = ::urpc::internal::ClientStreamReaderBuilder<" +
-        rsp_name + ">::Create(s_, req, name, option_);\n";
+    tail += "::urpc::ClientStreamReader<"  + rspName + "> *reader = ::urpc::internal::ClientStreamReaderBuilder<" +
+        rspName + ">::Create(s_, req, name, option_);\n";
     tail += "    urpc_req_cb_t req_cb = { .wo_ctx = ::urpc::StreamReaderReqCb };\n";
     tail += "    reader->GetTrigger()->AddRef();\n";
     tail += "    status = ::urpc::StreamStubMethod(";
@@ -415,30 +415,30 @@ void CppUrpcDProcessor::generate_server_streaming_stub(const std::string service
     tail += "    return reader;\n";
     tail += "}\n";
 
-    m_impl_code_str += head + tail + "\n";
-    m_impl_code_str += head_op + tail + "\n";
+    m_implCodeStr += head + tail + "\n";
+    m_implCodeStr += headOp + tail + "\n";
 }
 
-void CppUrpcDProcessor::generate_server_streaming_cq_stub(const std::string service_name, const std::string method_name,
-    const std::string& req_name, const std::string& rsp_name, bool multiple)
+void CppUrpcDProcessor::GenerateServerStreamingCqStub(const std::string serviceName, const std::string methodName,
+    const std::string& reqName, const std::string& rspName, bool multiple)
 {
     std::string head;
-    std::string head_op;
+    std::string headOp;
     std::string tail;
-    std::string cq_str = multiple ? "MultipleCompletionQueue" : "CompletionQueue";
+    std::string cqStr = multiple ? "MultipleCompletionQueue" : "CompletionQueue";
     std::string multi = multiple ? "_multi" : "_";
-    std::string full_name = m_namespace_full_name + "::" + service_name + "::" + method_name;
-    head += "::urpc::ClientStreamReader<"  + rsp_name + "> *" + service_name + "::Stub::" + method_name + multi +
-        "cq(" + req_name + " *req, ::urpc::" + cq_str + " *cq, void *user_ctx, ::urpc::Status *user_status)\n";
+    std::string fullName = m_namespaceFullName + "::" + serviceName + "::" + methodName;
+    head += "::urpc::ClientStreamReader<"  + rspName + "> *" + serviceName + "::Stub::" + methodName + multi +
+        "cq(" + reqName + " *req, ::urpc::" + cqStr + " *cq, void *user_ctx, ::urpc::Status *user_status)\n";
     head += "{\n";
     head += "    ::urpc::MessageOption option(option_);\n";
 
-    head_op += "::urpc::ClientStreamReader<"  + rsp_name + "> *" + service_name + "::Stub::" + method_name + multi +
-        "cq(" + req_name + " *req, ::urpc::" + cq_str + " *cq, void *user_ctx, ::urpc::Status *user_status," +
+    headOp += "::urpc::ClientStreamReader<"  + rspName + "> *" + serviceName + "::Stub::" + methodName + multi +
+        "cq(" + reqName + " *req, ::urpc::" + cqStr + " *cq, void *user_ctx, ::urpc::Status *user_status," +
         " ::urpc::MessageOption &option)\n";
-    head_op += "{\n";
+    headOp += "{\n";
 
-    tail += "    std::string name = \"" + full_name + "\";";
+    tail += "    std::string name = \"" + fullName + "\";";
     tail += R"(
     int32_t status;
 
@@ -453,8 +453,8 @@ void CppUrpcDProcessor::generate_server_streaming_cq_stub(const std::string serv
     }
     )";
 
-    tail += "::urpc::ClientStreamReader<"  + rsp_name + "> *reader = ::urpc::internal::ClientStreamReaderBuilder<" +
-        rsp_name + ">::Create(s_, req, name, option_);\n";
+    tail += "::urpc::ClientStreamReader<"  + rspName + "> *reader = ::urpc::internal::ClientStreamReaderBuilder<" +
+        rspName + ">::Create(s_, req, name, option_);\n";
 
     tail += R"(
     ::urpc::internal::RequestInfo req_info = {0};
@@ -477,28 +477,28 @@ void CppUrpcDProcessor::generate_server_streaming_cq_stub(const std::string serv
     tail += "    return reader;\n";
     tail += "}\n";
 
-    m_impl_code_str += head + tail + "\n";
-    m_impl_code_str += head_op + tail + "\n";
+    m_implCodeStr += head + tail + "\n";
+    m_implCodeStr += headOp + tail + "\n";
 }
 
-void CppUrpcDProcessor::generate_bidirectional_streaming_stub(const std::string service_name,
-    const std::string method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateBidirectionalStreamingStub(const std::string serviceName,
+    const std::string methodName, const std::string& reqName, const std::string& rspName)
 {
     std::string head;
-    std::string head_op;
+    std::string headOp;
     std::string tail;
-    std::string full_name = m_namespace_full_name + "::" + service_name + "::" + method_name;
-    head += "::urpc::ClientStreamReaderWriter<" + req_name + ", " + rsp_name + "> *" + service_name + "::Stub::" +
-        method_name + "(void)\n";
+    std::string fullName = m_namespaceFullName + "::" + serviceName + "::" + methodName;
+    head += "::urpc::ClientStreamReaderWriter<" + reqName + ", " + rspName + "> *" + serviceName + "::Stub::" +
+        methodName + "(void)\n";
     head += "{\n";
     head += "    ::urpc::MessageOption option(option_);\n";
 
-    head_op += "::urpc::ClientStreamReaderWriter<" + req_name + ", " + rsp_name + "> *" + service_name + "::Stub::" +
-        method_name + "(::urpc::MessageOption &option)\n";
-    head_op += "{\n";
+    headOp += "::urpc::ClientStreamReaderWriter<" + reqName + ", " + rspName + "> *" + serviceName + "::Stub::" +
+        methodName + "(::urpc::MessageOption &option)\n";
+    headOp += "{\n";
 
-    tail += "    std::string name = \"" + full_name + "\";\n";
-    tail += "    " + req_name + " *req = nullptr;\n";
+    tail += "    std::string name = \"" + fullName + "\";\n";
+    tail += "    " + reqName + " *req = nullptr;\n";
     tail += R"(
     int32_t rsn;
 
@@ -518,285 +518,285 @@ void CppUrpcDProcessor::generate_bidirectional_streaming_stub(const std::string 
 
     tri->AddRef();
     )";
-    tail += "return ::urpc::internal::ClientStreamReaderWriterBuilder<" + req_name + ", " + rsp_name +
+    tail += "return ::urpc::internal::ClientStreamReaderWriterBuilder<" + reqName + ", " + rspName +
         ">::Create(s_, tri, rsn, name, option, option_);\n";
     tail += "}\n\n";
 
-    m_impl_code_str += head + tail;
-    m_impl_code_str += head_op + tail;
+    m_implCodeStr += head + tail;
+    m_implCodeStr += headOp + tail;
 }
 
-void CppUrpcDProcessor::generate_stream_stub(const std::string& service_name,
-    const shared_ptr<const MethodDesc> method, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::generate_stream_stub(const std::string& serviceName,
+    const shared_ptr<const MethodDesc> method, const std::string& reqName, const std::string& rspName)
 {
-    bool client_s = method->is_stream(MethodDesc::TYPE_REQUEST);
-    bool server_s = method->is_stream(MethodDesc::TYPE_REPLY);
-    if (client_s && !server_s) {
-        generate_client_streaming_stub(service_name, method->get_name(), req_name, rsp_name);
-    } else if (!client_s && server_s) {
-        generate_server_streaming_stub(service_name, method->get_name(), req_name, rsp_name);
-        generate_server_streaming_cq_stub(service_name, method->get_name(), req_name, rsp_name, false);
-        generate_server_streaming_cq_stub(service_name, method->get_name(), req_name, rsp_name, true);
-    } else if (client_s && server_s) {
-        generate_bidirectional_streaming_stub(service_name, method->get_name(), req_name, rsp_name);
+    bool clientS = method->is_stream(MethodDesc::TYPE_REQUEST);
+    bool serverS = method->is_stream(MethodDesc::TYPE_REPLY);
+    if (clientS && !serverS) {
+        GenerateClientStreamingStub(serviceName, method->get_name(), reqName, rspName);
+    } else if (!clientS && serverS) {
+        GenerateServerStreamingStub(serviceName, method->get_name(), reqName, rspName);
+        GenerateServerStreamingCqStub(serviceName, method->get_name(), reqName, rspName, false);
+        GenerateServerStreamingCqStub(serviceName, method->get_name(), reqName, rspName, true);
+    } else if (clientS && serverS) {
+        GenerateBidirectionalStreamingStub(serviceName, method->get_name(), reqName, rspName);
     }
 }
 
-void CppUrpcDProcessor::generate_async_unary_wrapper(const std::string& service_name,
-    const std::string& method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateAsyncUnaryWrapper(const std::string& serviceName,
+    const std::string& methodName, const std::string& reqName, const std::string& rspName)
 {
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper(struct urpc_sgl *req, void *arg, void *ctx)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n";
-    m_impl_code_str += "\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n";
+    m_implCodeStr += "\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
-    m_impl_code_str += "    ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
-    m_impl_code_str += "    if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok()) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv ";
-    m_impl_code_str += "for func_name: \" + name).c_str());\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
-    m_impl_code_str += "    " + req_name + "*r = " + req_name + "::deserialize((void *)req);\n";
-    m_impl_code_str += "    if (r == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + req_name;
-    m_impl_code_str += " in [" + service_name + "::" + method_name + "].\");\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n\n";
-    m_impl_code_str += "    ::urpc::ServiceOption option = service->get_option();\n";
-    m_impl_code_str += "    ::urpc::AsyncServerUnaryWriter<" + rsp_name +
-        "> *writer = ::urpc::internal::AsyncServerUnaryWriterBuilder<" + rsp_name + ">::Create(ctx, name, option);\n";
-    m_impl_code_str += "    if (writer == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to create writer";
-    m_impl_code_str += " in [" + service_name + "::" + method_name + "].\");\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    service->" + method_name + "(r, writer);\n";
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "    std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
+    m_implCodeStr += "    ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
+    m_implCodeStr += "    if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok()) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv ";
+    m_implCodeStr += "for func_name: \" + name).c_str());\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
+    m_implCodeStr += "    " + reqName + "*r = " + reqName + "::deserialize((void *)req);\n";
+    m_implCodeStr += "    if (r == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + reqName;
+    m_implCodeStr += " in [" + serviceName + "::" + methodName + "].\");\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n\n";
+    m_implCodeStr += "    ::urpc::ServiceOption option = service->get_option();\n";
+    m_implCodeStr += "    ::urpc::AsyncServerUnaryWriter<" + rspName +
+        "> *writer = ::urpc::internal::AsyncServerUnaryWriterBuilder<" + rspName + ">::Create(ctx, name, option);\n";
+    m_implCodeStr += "    if (writer == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to create writer";
+    m_implCodeStr += " in [" + serviceName + "::" + methodName + "].\");\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    service->" + methodName + "(r, writer);\n";
+    m_implCodeStr += "}\n\n";
 }
 
-void CppUrpcDProcessor::generate_client_streaming_wrapper(const std::string& service_name,
-    const std::string& method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateClientStreamingWrapper(const std::string& serviceName,
+    const std::string& methodName, const std::string& reqName, const std::string& rspName)
 {
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper(struct urpc_sgl *req, void *arg, void *ctx)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    " + rsp_name + " *rsp = nullptr;\n\n";
-    m_impl_code_str += "    ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "    ::urpc::ServiceOption option = service->get_option();\n";
-    m_impl_code_str += "    ::urpc::ServerStreamReader<" + req_name +
-        "> *reader = ::urpc::internal::ServerStreamReaderBuilder<" + req_name + ">::Create(ctx, name, option);\n";
-    m_impl_code_str += "    if (reader == nullptr) {\n";
-    m_impl_code_str += "    ::urpc::internal::CHelper::LogWarn((char *)\"Reader is nullptr.\");\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    service->" + method_name + "(reader, &rsp);\n";
-    m_impl_code_str += "    reader->Finish(rsp);\n";
-    m_impl_code_str += "    delete reader;\n";
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "    " + rspName + " *rsp = nullptr;\n\n";
+    m_implCodeStr += "    ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "    ::urpc::ServiceOption option = service->get_option();\n";
+    m_implCodeStr += "    ::urpc::ServerStreamReader<" + reqName +
+        "> *reader = ::urpc::internal::ServerStreamReaderBuilder<" + reqName + ">::Create(ctx, name, option);\n";
+    m_implCodeStr += "    if (reader == nullptr) {\n";
+    m_implCodeStr += "    ::urpc::internal::CHelper::LogWarn((char *)\"Reader is nullptr.\");\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    service->" + methodName + "(reader, &rsp);\n";
+    m_implCodeStr += "    reader->Finish(rsp);\n";
+    m_implCodeStr += "    delete reader;\n";
+    m_implCodeStr += "}\n\n";
 }
 
-void CppUrpcDProcessor::generate_server_streaming_wrapper_callback(const std::string& service_name,
-    const std::string& method_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateServerStreamingWrapperCallback(const std::string& serviceName,
+    const std::string& methodName, const std::string& rspName)
 {
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper_callback(void *arg, void *ctx)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n";
-    m_impl_code_str += "    service->" + method_name + "(nullptr, (::urpc::ServerStreamWriter<" + rsp_name +
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n";
+    m_implCodeStr += "    service->" + methodName + "(nullptr, (::urpc::ServerStreamWriter<" + rspName +
         "> *)ctx);\n";
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "}\n\n";
 }
 
-void CppUrpcDProcessor::generate_server_streaming_wrapper(const std::string& service_name,
-    const std::string& method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateServerStreamingWrapper(const std::string& serviceName,
+    const std::string& methodName, const std::string& reqName, const std::string& rspName)
 {
-    generate_server_streaming_wrapper_callback(service_name, method_name, rsp_name);
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    GenerateServerStreamingWrapperCallback(serviceName, methodName, rspName);
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper(struct urpc_sgl *req, void *arg, void *ctx)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n";
-    m_impl_code_str += "    ::urpc::internal::UrpcBaseCtx ctx_(ctx);\n";
-    m_impl_code_str += "    ::urpc::ServerStreamWriter<" + rsp_name + "> *writer = nullptr;\n";
-    m_impl_code_str += "    " + req_name + " *r = nullptr;\n";
-    m_impl_code_str += "    if (ctx_.m_stream_psn == 0) {\n";
-    m_impl_code_str += "        std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" +
-        method_name + "\";\n";
-    m_impl_code_str += "        std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
-    m_impl_code_str += "        ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
-    m_impl_code_str += "        if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok())";
-    m_impl_code_str += " {\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv ";
-    m_impl_code_str += "for func_name: \" + name).c_str());\n";
-    m_impl_code_str += "            return;\n";
-    m_impl_code_str += "        }\n";
-    m_impl_code_str += "        ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
-    m_impl_code_str += "        r = " + req_name + "::deserialize((void *)req);\n";
-    m_impl_code_str += "        if (r == nullptr) {\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + req_name;
-    m_impl_code_str += " in [" + service_name + "::" + method_name + "].\");\n";
-    m_impl_code_str += "            return;\n";
-    m_impl_code_str += "        }\n\n";
-    m_impl_code_str += "        ::urpc::ServiceOption option = service->get_option();\n";
-    m_impl_code_str += "        writer = ::urpc::internal::ServerStreamWriterBuilder<" + rsp_name +
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n";
+    m_implCodeStr += "    ::urpc::internal::UrpcBaseCtx ctx_(ctx);\n";
+    m_implCodeStr += "    ::urpc::ServerStreamWriter<" + rspName + "> *writer = nullptr;\n";
+    m_implCodeStr += "    " + reqName + " *r = nullptr;\n";
+    m_implCodeStr += "    if (ctx_.m_stream_psn == 0) {\n";
+    m_implCodeStr += "        std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" +
+        methodName + "\";\n";
+    m_implCodeStr += "        std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
+    m_implCodeStr += "        ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
+    m_implCodeStr += "        if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok())";
+    m_implCodeStr += " {\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv ";
+    m_implCodeStr += "for func_name: \" + name).c_str());\n";
+    m_implCodeStr += "            return;\n";
+    m_implCodeStr += "        }\n";
+    m_implCodeStr += "        ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
+    m_implCodeStr += "        r = " + reqName + "::deserialize((void *)req);\n";
+    m_implCodeStr += "        if (r == nullptr) {\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + reqName;
+    m_implCodeStr += " in [" + serviceName + "::" + methodName + "].\");\n";
+    m_implCodeStr += "            return;\n";
+    m_implCodeStr += "        }\n\n";
+    m_implCodeStr += "        ::urpc::ServiceOption option = service->get_option();\n";
+    m_implCodeStr += "        writer = ::urpc::internal::ServerStreamWriterBuilder<" + rspName +
         ">::Create(ctx_, name, option,\n";
-    m_impl_code_str += "            arg, " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "            arg, " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper_callback);\n";
-    m_impl_code_str += "        if (writer == nullptr) {\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "            ::urpc::internal::CHelper::LogWarn((char *)\"Failed to create writer";
-    m_impl_code_str += " in [" + service_name + "::" + method_name + "].\");\n";
-    m_impl_code_str += "            return;\n";
-    m_impl_code_str += "        }\n";
-    m_impl_code_str += "        service->" + method_name + "(r, writer);\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    writer = ::urpc::internal::ServerStreamWriterBuilder<" + rsp_name + ">::Update(ctx_);\n";
-    m_impl_code_str += "    if (writer != nullptr) {\n";
-    m_impl_code_str += "        service->" + method_name + "(r, writer);\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "        if (writer == nullptr) {\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "            ::urpc::internal::CHelper::LogWarn((char *)\"Failed to create writer";
+    m_implCodeStr += " in [" + serviceName + "::" + methodName + "].\");\n";
+    m_implCodeStr += "            return;\n";
+    m_implCodeStr += "        }\n";
+    m_implCodeStr += "        service->" + methodName + "(r, writer);\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    writer = ::urpc::internal::ServerStreamWriterBuilder<" + rspName + ">::Update(ctx_);\n";
+    m_implCodeStr += "    if (writer != nullptr) {\n";
+    m_implCodeStr += "        service->" + methodName + "(r, writer);\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "}\n\n";
 }
 
-void CppUrpcDProcessor::generate_bidirectional_streaming_wrapper(const std::string& service_name,
-    const std::string& method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateBidirectionalStreamingWrapper(const std::string& serviceName,
+    const std::string& methodName, const std::string& reqName, const std::string& rspName)
 {
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper(struct urpc_sgl *req, void *arg, void *ctx)\n";
-    m_impl_code_str += "{\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "{\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "    ::urpc::ServiceOption option = service->get_option();\n";
-    m_impl_code_str += "    ::urpc::ServerStreamReaderWriter<" + req_name + ", " + rsp_name +
-        "> *rw = ::urpc::internal::ServerStreamReaderWriterBuilder<" + req_name + ", " + rsp_name +
+    m_implCodeStr += "    ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "    ::urpc::ServiceOption option = service->get_option();\n";
+    m_implCodeStr += "    ::urpc::ServerStreamReaderWriter<" + reqName + ", " + rspName +
+        "> *rw = ::urpc::internal::ServerStreamReaderWriterBuilder<" + reqName + ", " + rspName +
         ">::Create(ctx, name, option);\n";
-    m_impl_code_str += "    if (rw == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"ReaderWriter is nullptr.\");\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    service->" + method_name + "(rw);\n";
-    m_impl_code_str += "    delete rw;\n";
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "    if (rw == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"ReaderWriter is nullptr.\");\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    service->" + methodName + "(rw);\n";
+    m_implCodeStr += "    delete rw;\n";
+    m_implCodeStr += "}\n\n";
 }
 
-void CppUrpcDProcessor::generate_stream_wrapper(const std::string& service_name,
-    const shared_ptr<const MethodDesc> method, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::generate_stream_wrapper(const std::string& serviceName,
+    const shared_ptr<const MethodDesc> method, const std::string& reqName, const std::string& rspName)
 {
-    bool client_s = method->is_stream(MethodDesc::TYPE_REQUEST);
-    bool server_s = method->is_stream(MethodDesc::TYPE_REPLY);
-    if (client_s && !server_s) {
-        generate_client_streaming_wrapper(service_name, method->get_name(), req_name, rsp_name);
-    } else if (!client_s && server_s) {
-        generate_server_streaming_wrapper(service_name, method->get_name(), req_name, rsp_name);
-    } else if (client_s && server_s) {
-        generate_bidirectional_streaming_wrapper(service_name, method->get_name(), req_name, rsp_name);
+    bool clientS = method->is_stream(MethodDesc::TYPE_REQUEST);
+    bool serverS = method->is_stream(MethodDesc::TYPE_REPLY);
+    if (clientS && !serverS) {
+        GenerateClientStreamingWrapper(serviceName, method->get_name(), reqName, rspName);
+    } else if (!clientS && serverS) {
+        GenerateServerStreamingWrapper(serviceName, method->get_name(), reqName, rspName);
+    } else if (clientS && serverS) {
+        GenerateBidirectionalStreamingWrapper(serviceName, method->get_name(), reqName, rspName);
     }
 }
 
-void CppUrpcDProcessor::generate_unary_wrapper(const std::string& service_name,
-    const std::string& method_name, const std::string& req_name, const std::string& rsp_name)
+void CppUrpcDProcessor::GenerateUnaryWrapper(const std::string& serviceName,
+    const std::string& methodName, const std::string& reqName, const std::string& rspName)
 {
-    m_impl_code_str += "extern \"C\" void " + m_namespace_type_name + "_" + service_name + "_" + method_name +
+    m_implCodeStr += "extern \"C\" void " + m_namespaceTypeName + "_" + serviceName + "_" + methodName +
         "Wrapper(struct urpc_sgl *req, void *arg, struct urpc_sgl *rsp, void *ctx)\n{\n";
 
-    m_impl_code_str += "    " + rsp_name + " *rsp_ = nullptr;\n";
-    m_impl_code_str += "    " + service_name + "::Service *service = (" + service_name + "::Service *)arg;\n\n";
-    m_impl_code_str += "    std::string name = \"" + m_namespace_full_name + "::" + service_name + "::" + method_name
+    m_implCodeStr += "    " + rspName + " *rsp_ = nullptr;\n";
+    m_implCodeStr += "    " + serviceName + "::Service *service = (" + serviceName + "::Service *)arg;\n\n";
+    m_implCodeStr += "    std::string name = \"" + m_namespaceFullName + "::" + serviceName + "::" + methodName
         + "\";\n";
-    m_impl_code_str += "    std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
-    m_impl_code_str += "    ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
-    m_impl_code_str += "    if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok()) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv";
-    m_impl_code_str += "for func_name: \" + name).c_str());\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
-    m_impl_code_str += "    " + req_name + " *r = " + req_name + "::deserialize((void *)req);\n";
-    m_impl_code_str += "    if (r == nullptr) {\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + req_name;
-    m_impl_code_str += " in [" + service_name + "::" + method_name + "].\");\n";
-    m_impl_code_str += "        rsp->sge_num = 0;\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n\n";
-    m_impl_code_str += "    ::urpc::ServerUnaryCtx unary_ctx(ctx);\n";
-    m_impl_code_str += "    ::urpc::Status status = service->" + method_name + "(r, &rsp_, &unary_ctx);\n";
-    m_impl_code_str += "    if (!status.ok() || rsp_ == nullptr) {\n";
-    m_impl_code_str += "        rsp->sge_num = 0;\n";
-    m_impl_code_str += "        ::urpc::internal::CHelper::LogWarn((char *)\"" + method_name + " return error.\");\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n\n";
-    m_impl_code_str += "    rsp_->serialize((void *)rsp);\n";
-    m_impl_code_str += "    ::urpc::Metadata rsp_md;\n";
-    m_impl_code_str += "    int32_t res = ::urpc::internal::MetadataHelper::InterceptPreSend(\n";
-    m_impl_code_str += "        rsp, name, rsp_md, interceptor, \"" + m_namespace_type_name + "_" + service_name + "_" +
-        method_name + "Wrapper\");\n";
-    m_impl_code_str += "    if (res < 0) {\n";
-    m_impl_code_str += "        rsp->sge_num = UINT32_MAX;\n";
-    m_impl_code_str += "        return;\n";
-    m_impl_code_str += "    }\n";
-    m_impl_code_str += "    return;\n}\n\n";
+    m_implCodeStr += "    std::shared_ptr<::urpc::Interceptor> interceptor = service->get_interceptor();\n";
+    m_implCodeStr += "    ::urpc::Metadata md = ::urpc::internal::MetadataHelper::DecodeMetadata(req);\n";
+    m_implCodeStr += "    if (interceptor != nullptr && !interceptor->InterceptPostRecv(name, req, md).ok()) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((\"Failed to InterceptPostRecv";
+    m_implCodeStr += "for func_name: \" + name).c_str());\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    ::urpc::internal::MetadataHelper::RemoveMetadata(req);\n";
+    m_implCodeStr += "    " + reqName + " *r = " + reqName + "::deserialize((void *)req);\n";
+    m_implCodeStr += "    if (r == nullptr) {\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::FreeSgl(req);\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"Failed to deserialize " + reqName;
+    m_implCodeStr += " in [" + serviceName + "::" + methodName + "].\");\n";
+    m_implCodeStr += "        rsp->sge_num = 0;\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n\n";
+    m_implCodeStr += "    ::urpc::ServerUnaryCtx unary_ctx(ctx);\n";
+    m_implCodeStr += "    ::urpc::Status status = service->" + methodName + "(r, &rsp_, &unary_ctx);\n";
+    m_implCodeStr += "    if (!status.ok() || rsp_ == nullptr) {\n";
+    m_implCodeStr += "        rsp->sge_num = 0;\n";
+    m_implCodeStr += "        ::urpc::internal::CHelper::LogWarn((char *)\"" + methodName + " return error.\");\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n\n";
+    m_implCodeStr += "    rsp_->serialize((void *)rsp);\n";
+    m_implCodeStr += "    ::urpc::Metadata rsp_md;\n";
+    m_implCodeStr += "    int32_t res = ::urpc::internal::MetadataHelper::InterceptPreSend(\n";
+    m_implCodeStr += "        rsp, name, rsp_md, interceptor, \"" + m_namespaceTypeName + "_" + serviceName + "_" +
+        methodName + "Wrapper\");\n";
+    m_implCodeStr += "    if (res < 0) {\n";
+    m_implCodeStr += "        rsp->sge_num = UINT32_MAX;\n";
+    m_implCodeStr += "        return;\n";
+    m_implCodeStr += "    }\n";
+    m_implCodeStr += "    return;\n}\n\n";
 }
 
 void CppUrpcDProcessor::generate_method(const shared_ptr<const ServiceDesc> service,
     const shared_ptr<const MethodDesc> method)
 {
-    std::string service_name = service->get_name();
-    std::string req_name = CppCommon::get_service_request_type(method);
-    std::string rsp_name = CppCommon::get_service_reply_type(method);
+    std::string serviceName = service->get_name();
+    std::string reqName = CppCommon::get_service_request_type(method);
+    std::string rspName = CppCommon::get_service_reply_type(method);
 
     // Add method stub
     if (method->is_stream(MethodDesc::TYPE_REQUEST) || method->is_stream(MethodDesc::TYPE_REPLY)) {
-        generate_stream_stub(service_name, method, req_name, rsp_name);
+        generate_stream_stub(serviceName, method, reqName, rspName);
     } else {
-        generate_unary_stub(service_name, method->get_name(), req_name, rsp_name);
-        generate_async_unary_stub_tag(service_name, method->get_name(), req_name);
-        generate_async_unary_stub_cq(service_name, method->get_name(), req_name, rsp_name, false);
-        generate_async_unary_stub_cq(service_name, method->get_name(), req_name, rsp_name, true);
+        GenerateUnaryStub(serviceName, method->get_name(), reqName, rspName);
+        GenerateAsyncUnaryStubTag(serviceName, method->get_name(), reqName);
+        GenerateAsyncUnaryStubCq(serviceName, method->get_name(), reqName, rspName, false);
+        GenerateAsyncUnaryStubCq(serviceName, method->get_name(), reqName, rspName, true);
     }
 
     // Add method service
     if (method->is_async()) {
-        generate_async_unary_wrapper(service_name, method->get_name(), req_name, rsp_name);
+        GenerateAsyncUnaryWrapper(serviceName, method->get_name(), reqName, rspName);
     } else if (method->is_stream(MethodDesc::TYPE_REQUEST) || method->is_stream(MethodDesc::TYPE_REPLY)) {
-        generate_stream_wrapper(service_name, method, req_name, rsp_name);
+        generate_stream_wrapper(serviceName, method, reqName, rspName);
     } else {
-        generate_unary_wrapper(service_name, method->get_name(), req_name, rsp_name);
+        GenerateUnaryWrapper(serviceName, method->get_name(), reqName, rspName);
     }
 }
 
 static std::string get_rpc_type(const shared_ptr<MethodDesc> method)
 {
-    std::string rpc_type;
+    std::string rpcType;
     if (method->is_stream(MethodDesc::TYPE_REQUEST) && method->is_stream(MethodDesc::TYPE_REPLY)) {
-        rpc_type = "::urpc::internal::RpcType::BIDI_STREAMING";
+        rpcType = "::urpc::internal::RpcType::BIDI_STREAMING";
     } else if (method->is_stream(MethodDesc::TYPE_REQUEST)) {
-        rpc_type = "::urpc::internal::RpcType::CLIENT_STREAMING";
+        rpcType = "::urpc::internal::RpcType::CLIENT_STREAMING";
     } else if (method->is_stream(MethodDesc::TYPE_REPLY)) {
-        rpc_type = "::urpc::internal::RpcType::SERVER_STREAMING";
+        rpcType = "::urpc::internal::RpcType::SERVER_STREAMING";
     } else {
-        rpc_type = "::urpc::internal::RpcType::NORMAL";
+        rpcType = "::urpc::internal::RpcType::NORMAL";
     }
-    return rpc_type;
+    return rpcType;
 }
 
 void CppUrpcDProcessor::generate_add_method(const shared_ptr<const ServiceDesc> service)
 {
-    std::string service_name = service->get_name();
+    std::string serviceName = service->get_name();
     for (uint32_t i = 0; i < service->method_count(); i++) {
         shared_ptr<MethodDesc> method = service->lookup_method(i);
         if (method == nullptr) {
@@ -806,21 +806,21 @@ void CppUrpcDProcessor::generate_add_method(const shared_ptr<const ServiceDesc> 
 
         std::string rpcType = get_rpc_type(method);
         if (method->is_async()) {
-            m_impl_code_str += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
-                m_namespace_full_name + "::" + service_name + "::" + method->get_name() +
+            m_implCodeStr += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
+                m_namespaceFullName + "::" + serviceName + "::" + method->get_name() +
                 "\", URPC_HANDLER_ASYNC, " + rpcType + ", " +
-                m_namespace_type_name + "_" + service_name + "_" + method->get_name() + "Wrapper, (void *)this));\n";
+                m_namespaceTypeName + "_" + serviceName + "_" + method->get_name() + "Wrapper, (void *)this));\n";
         } else if (method->is_stream(MethodDesc::TYPE_REQUEST) ||
                    method->is_stream(MethodDesc::TYPE_REPLY)) {
-            m_impl_code_str += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
-                m_namespace_full_name + "::" + service_name + "::" + method->get_name() +
+            m_implCodeStr += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
+                m_namespaceFullName + "::" + serviceName + "::" + method->get_name() +
                 "\", URPC_HANDLER_STREAM, " + rpcType + ", " +
-                m_namespace_type_name + "_" + service_name + "_" + method->get_name() + "Wrapper, (void *)this));\n";
+                m_namespaceTypeName + "_" + serviceName + "_" + method->get_name() + "Wrapper, (void *)this));\n";
         } else {
-            m_impl_code_str += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
-                m_namespace_full_name + "::" + service_name + "::" + method->get_name() +
+            m_implCodeStr += "    AddMethod(new ::urpc::internal::ServiceMethod(\"" +
+                m_namespaceFullName + "::" + serviceName + "::" + method->get_name() +
                 "\", URPC_HANDLER_RAW, " + rpcType + ", " +
-                m_namespace_type_name + "_" + service_name + "_" + method->get_name() + "Wrapper, (void *)this));\n";
+                m_namespaceTypeName + "_" + serviceName + "_" + method->get_name() + "Wrapper, (void *)this));\n";
         }
     }
 
@@ -829,25 +829,25 @@ void CppUrpcDProcessor::generate_add_method(const shared_ptr<const ServiceDesc> 
 
 void CppUrpcDProcessor::generate_cpp(const shared_ptr<const ServiceDesc> service)
 {
-    std::string service_name = service->get_name();
+    std::string serviceName = service->get_name();
 
     // Service Constructor
-    m_impl_code_str += service_name + "::Service::~Service() {}\n\n";
+    m_implCodeStr += serviceName + "::Service::~Service() {}\n\n";
 
-    m_impl_code_str += service_name + "::Service::Service() : ::urpc::Service() {\n";
+    m_implCodeStr += serviceName + "::Service::Service() : ::urpc::Service() {\n";
     generate_add_method(service);
     if (m_err) {
         return;
     }
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "}\n\n";
 
-    m_impl_code_str += service_name + "::Service::Service(::urpc::ServiceOption &option) : "
+    m_implCodeStr += serviceName + "::Service::Service(::urpc::ServiceOption &option) : "
         "::urpc::Service(option) {\n";
     generate_add_method(service);
     if (m_err) {
         return;
     }
-    m_impl_code_str += "}\n\n";
+    m_implCodeStr += "}\n\n";
 
     // add each method
     for (uint32_t i = 0; i < service->method_count(); i++) {

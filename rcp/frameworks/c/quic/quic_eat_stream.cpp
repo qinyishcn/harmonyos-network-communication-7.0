@@ -29,7 +29,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnStreamOpen(Rcp_QuicConn *conn, Rcp_QuicStreamD
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
 
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnStreamOpen: Connection already destroyed");
@@ -80,7 +80,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnStreamSend(Rcp_QuicConn *conn, uint64_t stream
         QUIC_LOGE("HMS_Rcp_QuicConnStreamSend: ioVec is null but ioVecCount > 0");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnStreamSend: Connection already destroyed");
@@ -111,7 +111,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnStreamWantRead(Rcp_QuicConn *conn, uint64_t st
         QUIC_LOGE("HMS_Rcp_QuicConnStreamWantRead: Invalid parameter");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnStreamWantRead: Connection already destroyed");
@@ -136,7 +136,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnStreamReset(Rcp_QuicConn *conn, uint64_t strea
         QUIC_LOGE("HMS_Rcp_QuicConnStreamReset: Invalid parameter");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnStreamReset: Connection already destroyed");
@@ -163,7 +163,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnStreamShutdown(Rcp_QuicConn *conn, uint64_t st
         QUIC_LOGE("HMS_Rcp_QuicConnStreamShutdown: Invalid parameter");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnStreamShutdown: Connection already destroyed");

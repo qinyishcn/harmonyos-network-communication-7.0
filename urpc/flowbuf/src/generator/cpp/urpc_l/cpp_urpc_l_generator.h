@@ -27,14 +27,14 @@ namespace urpc_l {
 class CppUrpcLGenerator : public FlowbufGenerator {
 public:
     CppUrpcLGenerator() : FlowbufGenerator() {}
-    bool generate_onefile(const FileDesc &fd, const std::string &output_path) override;
+    bool generate_onefile(const FileDesc &fd, const std::string &outputPath) override;
 
 private:
-    std::string m_out_path;
-    std::string m_file_name;
+    std::string m_outPath;
+    std::string m_fileName;
     std::string m_namespace;
-    std::fstream m_head_code_fs;
-    std::fstream m_impl_code_fs;
+    std::fstream m_headCodeFs;
+    std::fstream m_implCodeFs;
 };
 }
 }

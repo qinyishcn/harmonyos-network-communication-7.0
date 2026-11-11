@@ -429,16 +429,11 @@ static inline uint16_t EAT_HandshakeDoneFrameSize(void)
 static inline bool EAT_IsRetransmittableFrame(EAT_FrameType type)
 {
     switch (type) {
-        case EAT_FRAME_PADDING:
-        case EAT_FRAME_ACK:
-        case EAT_FRAME_ACK_WITH_ECN:
-        case EAT_FRAME_PATH_CHALLENGE:
-        case EAT_FRAME_PATH_RESPONSE:
-        case EAT_FRAME_DATAGRAM:
-        case EAT_FRAME_DATAGRAM_WITH_LEN:
+        case EAT_FRAME_PADDING: case EAT_FRAME_ACK: case EAT_FRAME_ACK_WITH_ECN:
+        case EAT_FRAME_PATH_CHALLENGE: case EAT_FRAME_PATH_RESPONSE:
+        case EAT_FRAME_DATAGRAM: case EAT_FRAME_DATAGRAM_WITH_LEN:
             return false;
-        default:
-            return true;
+        default: return true;
     }
 }
 
@@ -457,36 +452,13 @@ static inline bool EAT_IsAckElicitingFrame(EAT_FrameType type)
 static inline bool EAT_IsRetransmitableControlFrame(EAT_FrameType type)
 {
     switch (type) {
-        case EAT_FRAME_NEW_TOKEN:
-            // fallthrough
-        case EAT_FRAME_MAX_DATA:
-            // fallthrough
-        case EAT_FRAME_MAX_STREAMS:
-            // fallthrough
-        case EAT_FRAME_MAX_STREAMS_UNID:
-            // fallthrough
-        case EAT_FRAME_DATA_BLOCKED:
-            // fallthrough
-        case EAT_FRAME_STREAMS_BLOCKED:
-            // fallthrough
-        case EAT_FRAME_STREAMS_BLOCKED_UNID:
-            // fallthrough
-        case EAT_FRAME_NEW_CONNECTION_ID:
-            // fallthrough
-        case EAT_FRAME_RETIRE_CONNECTION_ID:
-            // fallthrough
-        case EAT_FRAME_PATH_CHALLENGE:
-            // fallthrough
-        case EAT_FRAME_PATH_RESPONSE:
-            // fallthrough
-        case EAT_FRAME_CONNECTION_CLOSE:
-            // fallthrough
-        case EAT_FRAME_CONNECTION_CLOSE_BY_APP:
-            // fallthrough
-        case EAT_FRAME_HANDSHAKE_DONE:
+        case EAT_FRAME_NEW_TOKEN: case EAT_FRAME_MAX_DATA: case EAT_FRAME_MAX_STREAMS:
+        case EAT_FRAME_MAX_STREAMS_UNID: case EAT_FRAME_DATA_BLOCKED: case EAT_FRAME_STREAMS_BLOCKED:
+        case EAT_FRAME_STREAMS_BLOCKED_UNID: case EAT_FRAME_NEW_CONNECTION_ID:
+        case EAT_FRAME_RETIRE_CONNECTION_ID: case EAT_FRAME_PATH_CHALLENGE: case EAT_FRAME_PATH_RESPONSE:
+        case EAT_FRAME_CONNECTION_CLOSE: case EAT_FRAME_CONNECTION_CLOSE_BY_APP: case EAT_FRAME_HANDSHAKE_DONE:
             return true;
-        default:
-            return false;
+        default: return false;
     }
 }
 

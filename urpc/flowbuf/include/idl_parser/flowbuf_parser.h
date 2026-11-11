@@ -39,7 +39,7 @@ public:
     std::shared_ptr<FileDesc> parse_single_file(std::string &idl_file);
     void set_cmd_option(bool is_proto);
     void create_fb(const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                   const std::string &output_path);
+                   const std::string &outputPath);
 
 private:
     void init_state(const std::string &filename, const std::string &outbuf);

@@ -19,9 +19,9 @@
 
 namespace flowbuf {
 namespace urpc_l {
-void CppUrpcLProcessor::generate_base_class()
+void CppUrpcLProcessor::GenerateBaseClass()
 {
-    m_head_code_str += R"(class AsyncClientUnaryTag : public Urpc::AsyncClientTag {
+    m_headCodeStr += R"(class AsyncClientUnaryTag : public Urpc::AsyncClientTag {
 public:
     AsyncClientUnaryTag(Urpc::Stub *stub) : AsyncClientTag(stub) {}
     template <typename T>

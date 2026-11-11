@@ -132,10 +132,10 @@ private:
     static void RegisterCertificateDecompression(SSL_CTX *sslCtx, const Request *request,
                                                  Response *resp);
 #ifdef RCP_USING_BORINGSSL
-  static int ZlibDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
-                            size_t compressedLen);
-  static int BrotliDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
-                              size_t compressedLen);
+    static int ZlibDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
+        size_t compressedLen);
+    static int BrotliDecompress(SSL *ssl, CRYPTO_BUFFER **out, size_t uncompressedLen, const uint8_t *in,
+        size_t compressedLen);
 #endif
 #endif
     static void HandleCellularTimeout(const std::shared_ptr<Response> &response);

@@ -188,11 +188,11 @@ ares_socket_functions CurlRequestParser::aresSocketFunctions_ = {
 #endif
 
 enum class HiTlsConfigType {
-    Proxy,
-    Server
+    HITLS_CONFIG_PROXY,
+    HITLS_CONFIG_SERVER
 };
-static constexpr const HiTlsConfigType certificateHitlsProxy = HiTlsConfigType::Proxy;
-static constexpr const HiTlsConfigType certificateHitlsServer = HiTlsConfigType::Server;
+static constexpr const HiTlsConfigType CERTIFICATE_HITLS_PROXY = HiTlsConfigType::HITLS_CONFIG_PROXY;
+static constexpr const HiTlsConfigType CERTIFICATE_HITLS_SERVER = HiTlsConfigType::HITLS_CONFIG_SERVER;
 struct SingleCertificateAuthority {
     CURLoption targetHost = CURLOPT_SSL_VERIFYHOST;
     CURLoption targetCA = CURLOPT_CAINFO_BLOB;
@@ -657,7 +657,7 @@ uint32_t CurlRequestParser::SetHTTP3Support(CURL *curl, const std::shared_ptr<Re
 #if !defined NODE_RCP && !defined EMULATOR
     const auto &config = request->configuration_.transferConfiguration;
     const auto selectedVersion = config.httpVersionToSelect;
-    switch(selectedVersion) {
+    switch (selectedVersion) {
         case HttpVersionToSelect::HTTP1_0:
             RCP_LOGI("User request HTTP1_0");
             curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_0);
@@ -1964,9 +1964,10 @@ CURLcode CurlRequestParser::TLCPCallbackProcess(CURL *curl, void *ctx, void *use
         return CURLE_OK;
     }
     if (request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback &&
-        *type == HiTlsConfigType::Proxy) {
+        *type == HiTlsConfigType::HITLS_CONFIG_PROXY) {
         HITLS_CFG_SetCertVerifyCb(hitlsCtx, ProxyValidationHITLSCallback, resp);
-    } else if (request->configuration_.securityConfiguration.validationCallback && *type == HiTlsConfigType::Server) {
+    } else if (request->configuration_.securityConfiguration.validationCallback &&
+        *type == HiTlsConfigType::HITLS_CONFIG_SERVER) {
         HITLS_CFG_SetCertVerifyCb(hitlsCtx, ServerValidationHitlsCallback, resp);
     }
 #endif
@@ -2044,11 +2045,12 @@ uint32_t CurlRequestParser::SetHitlsContext(CURL *curl, const std::shared_ptr<Re
     bool hasCallback = false;
     if (request->configuration_.securityConfiguration.validationCallback) {
         hasCallback = true;
-        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_USERDATA, &certificateHitlsServer);
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_USERDATA, &CERTIFICATE_HITLS_SERVER);
     }
     if (request->configuration_.proxyConfiguration.customProxy.securityConfiguration.validationCallback) {
         hasCallback = true;
-        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_PROXY_USERDATA, &certificateHitlsProxy);
+        CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_UNIFIED_PROXY_USERDATA,
+            &CERTIFICATE_HITLS_PROXY);
     }
     CURL_EASY_SET_OPTION_RET_ERROR_WITH_CLEAN(curl, CURLOPT_SSL_CTX_DATA, response.get());
     if (!hasCallback) {

@@ -146,7 +146,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnGetInfo(Rcp_QuicConn *conn, Rcp_QuicConnInfo i
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
 
-    auto *handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto *handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnGetInfo: Connection already destroyed");
@@ -177,7 +177,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicStreamGetInfo(Rcp_QuicConn *conn, uint64_t streamI
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
 
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicStreamGetInfo: Connection already destroyed");

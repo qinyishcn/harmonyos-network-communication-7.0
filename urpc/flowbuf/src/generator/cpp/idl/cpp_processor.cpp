@@ -25,6 +25,8 @@ namespace cpp {
 
 using namespace std;
 
+constexpr int INDENT_L3 = 12;
+
 const BaseType CPP_TYPE_TABLE[] = {
     {"", 0},
     {"bool", sizeof(bool)},
@@ -52,12 +54,12 @@ const BaseType CPP_TYPE_TABLE[] = {
 
 string generate_cpptype_string(IdlType type)
 {
-    return CPP_TYPE_TABLE[static_cast<uint32_t>(type)].m_type_name;
+    return CPP_TYPE_TABLE[static_cast<uint32_t>(type)].mTypeName;
 }
 
 uint32_t generate_cpptype_size(IdlType type)
 {
-    return CPP_TYPE_TABLE[static_cast<uint32_t>(type)].m_type_size;
+    return CPP_TYPE_TABLE[static_cast<uint32_t>(type)].mTypeSize;
 }
 
 std::string get_lower_fieldname(const shared_ptr<const FieldDesc>& field_desc)
@@ -68,131 +70,133 @@ std::string get_lower_fieldname(const shared_ptr<const FieldDesc>& field_desc)
 }
 
 template <class T>
-bool CppProcessor<T>::generate_code()
+bool CppProcessor<T>::GenerateCode()
 {
-    generate_field_offset();
-    generate_static_function();
-    generate_serialize_function();
-    generate_deserialize_function();
-    generate_raw_release_function();
-    generate_field_function();
-    generate_self_definition();
+    GenerateFieldOffset();
+    GenerateStaticFunction();
+    GenerateSerializeFunction();
+    GenerateDeserializeFunction();
+    GenerateRawReleaseFunction();
+    GenerateFieldFunction();
+    GenerateSelfDefinition();
     return !this->m_err;
 }
 
-template bool CppProcessor<OneofDesc>::generate_code();
-template bool CppProcessor<MessageDesc>::generate_code();
+template bool CppProcessor<OneofDesc>::GenerateCode();
+template bool CppProcessor<MessageDesc>::GenerateCode();
 
 template <class T>
-void CppProcessor<T>::generate_serialize_function_without_raw()
+void CppProcessor<T>::GenerateSerializeFunctionWithoutRaw()
 {
-    generate_parameterless_serialize_common_part();
-    m_head_string += "\n        flowbuf_convert_sgl(sgl_d, sgl);\n";
-    m_head_string += "\n        return sgl;\n";
-    m_head_string += "    }\n\n";
+    GenerateParameterlessSerializeCommonPart();
+    m_headString += "\n        flowbuf_convert_sgl(sgl_d, sgl);\n";
+    m_headString += "\n        return sgl;\n";
+    m_headString += "    }\n\n";
 
-    generate_parametric_serialize_common_part();
-    m_head_string += "        return 0;\n";
-    m_head_string += "    }\n\n";
+    GenerateParametricSerializeCommonPart();
+    m_headString += "        return 0;\n";
+    m_headString += "    }\n\n";
 
-    generate_parametric_serialize_common_part_dynamic();
-    m_head_string += "        return 0;\n";
-    m_head_string += "    }\n\n";
+    GenerateParametricSerializeCommonPartDynamic();
+    m_headString += "        return 0;\n";
+    m_headString += "    }\n\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_serialize_function_without_raw();
-template void CppProcessor<MessageDesc>::generate_serialize_function_without_raw();
+template void CppProcessor<OneofDesc>::GenerateSerializeFunctionWithoutRaw();
+template void CppProcessor<MessageDesc>::GenerateSerializeFunctionWithoutRaw();
 
 template <class T>
-void CppProcessor<T>::generate_serialize_function_with_raw()
+void CppProcessor<T>::GenerateSerializeFunctionWithRaw()
 {
-    generate_parameterless_serialize_common_part();
-    m_head_string += "\n        if (!this->serialize_raw(&sgl_d, sgl_d.sge_num, offset)) {\n";
-    m_head_string += "            sgl.sge_num = 0;\n";
-    m_head_string += "            return sgl;\n";
-    m_head_string += "        }\n";
-    m_head_string += "        flowbuf_convert_sgl(sgl_d, sgl);\n";
-    m_head_string += "        return sgl;\n";
-    m_head_string += "    }\n\n";
+    GenerateParameterlessSerializeCommonPart();
+    m_headString += "\n        if (!this->serialize_raw(&sgl_d, sgl_d.sge_num, offset)) {\n";
+    m_headString += "            sgl.sge_num = 0;\n";
+    m_headString += "            return sgl;\n";
+    m_headString += "        }\n";
+    m_headString += "        flowbuf_convert_sgl(sgl_d, sgl);\n";
+    m_headString += "        return sgl;\n";
+    m_headString += "    }\n\n";
 
-    generate_parametric_serialize_common_part();
-    m_head_string += "        if (!this->serialize_raw(&sgl_d, sgl_d.sge_num, offset)) {\n";
-    m_head_string += CppCommon::generate_memset_code(12, "&sgl_d", "sizeof(sgl_d)", "0", "sizeof(sgl_d)", "-1");
-    m_head_string += "            return -1;\n";
-    m_head_string += "        }\n\n";
+    GenerateParametricSerializeCommonPart();
+    m_headString += "        if (!this->serialize_raw(&sgl_d, sgl_d.sge_num, offset)) {\n";
+    m_headString += CppCommon::GenerateMemsetCode(INDENT_L3, "&sgl_d", "sizeof(sgl_d)", "0", "sizeof(sgl_d)",
+        "-1");
+    m_headString += "            return -1;\n";
+    m_headString += "        }\n\n";
 
-    m_head_string += "        flowbuf_convert_sgl(sgl_d, *sgl);\n";
-    m_head_string += "        return 0;\n";
-    m_head_string += "    }\n\n";
+    m_headString += "        flowbuf_convert_sgl(sgl_d, *sgl);\n";
+    m_headString += "        return 0;\n";
+    m_headString += "    }\n\n";
 
-    generate_parametric_serialize_common_part_dynamic();
-    m_head_string += "        if (!this->serialize_raw(sgl_d, sgl_d->sge_num, offset)) {\n";
-    m_head_string += CppCommon::generate_memset_code(12, "sgl_d", "sizeof(*sgl_d)", "0", "sizeof(*sgl_d)", "-1");
-    m_head_string += "            return -1;\n";
-    m_head_string += "        }\n\n";
+    GenerateParametricSerializeCommonPartDynamic();
+    m_headString += "        if (!this->serialize_raw(sgl_d, sgl_d->sge_num, offset)) {\n";
+    m_headString += CppCommon::GenerateMemsetCode(INDENT_L3, "sgl_d", "sizeof(*sgl_d)", "0", "sizeof(*sgl_d)",
+        "-1");
+    m_headString += "            return -1;\n";
+    m_headString += "        }\n\n";
 
-    m_head_string += "        return 0;\n";
-    m_head_string += "    }\n\n";
+    m_headString += "        return 0;\n";
+    m_headString += "    }\n\n";
 
-    generate_rawdata_serialize();
-    generate_rawdata_deserialize();
+    GenerateRawdataSerialize();
+    GenerateRawdataDeserialize();
 }
 
-template void CppProcessor<OneofDesc>::generate_serialize_function_with_raw();
-template void CppProcessor<MessageDesc>::generate_serialize_function_with_raw();
+template void CppProcessor<OneofDesc>::GenerateSerializeFunctionWithRaw();
+template void CppProcessor<MessageDesc>::GenerateSerializeFunctionWithRaw();
 
 template<class T>
-void CppProcessor<T>::generate_helper_code()
+void CppProcessor<T>::GenerateHelperCode()
 {
-    m_head_string += "\n    uint32_t get_this_size() const\n";
-    m_head_string += "    {\n";
-    m_head_string += "        return this->m_this._size;\n";
-    m_head_string += "    }\n\n";
+    m_headString += "\n    uint32_t get_this_size() const\n";
+    m_headString += "    {\n";
+    m_headString += "        return this->m_this._size;\n";
+    m_headString += "    }\n\n";
 
-    m_head_string += "    handle get_self() const\n";
-    m_head_string += "    {\n";
-    m_head_string += "        return this->m_this._self;\n";
-    m_head_string += "    }\n\n";
+    m_headString += "    handle get_self() const\n";
+    m_headString += "    {\n";
+    m_headString += "        return this->m_this._self;\n";
+    m_headString += "    }\n\n";
 
-    m_head_string += "    uint8_t *get_base_addr() const\n";
-    m_head_string += "    {\n";
-    m_head_string += "        return (uint8_t *)&this->m_this - this->m_this._self;\n";
-    m_head_string += "    }\n\n";
+    m_headString += "    uint8_t *get_base_addr() const\n";
+    m_headString += "    {\n";
+    m_headString += "        return (uint8_t *)&this->m_this - this->m_this._self;\n";
+    m_headString += "    }\n\n";
 
-    m_head_string += "    void release(uint32_t head_offset = 0)\n";
-    m_head_string += "    {\n";
-    m_head_string += "        Allocator allocator = get_flowbuf_allocator();\n";
-    m_head_string += "        void* addr = (void*)((uint8_t*)&m_this - get_self());\n";
+    m_headString += "    void release(uint32_t head_offset = 0)\n";
+    m_headString += "    {\n";
+    m_headString += "        Allocator allocator = get_flowbuf_allocator();\n";
+    m_headString += "        void* addr = (void*)((uint8_t*)&m_this - get_self());\n";
     if (this->m_object_desc->has_raw()) {
-        m_head_string += "        uint64_t size = *(uint32_t*)addr;\n";
-        m_head_string += "        uint64_t freed_addr = (uintptr_t)addr + size;\n";
-        m_head_string += "        check_and_release_raw(freed_addr);\n";
+        m_headString += "        uint64_t size = *(uint32_t*)addr;\n";
+        m_headString += "        uint64_t freed_addr = (uintptr_t)addr + size;\n";
+        m_headString += "        check_and_release_raw(freed_addr);\n";
     }
-    m_head_string += "        allocator.free((void *)((uintptr_t)addr - head_offset));\n";
-    m_head_string += "    }\n\n";
-    m_head_string += "private:\n";
+    m_headString += "        allocator.free((void *)((uintptr_t)addr - head_offset));\n";
+    m_headString += "    }\n\n";
+    m_headString += "private:\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_helper_code();
-template void CppProcessor<MessageDesc>::generate_helper_code();
+template void CppProcessor<OneofDesc>::GenerateHelperCode();
+template void CppProcessor<MessageDesc>::GenerateHelperCode();
 
 template<class T>
-void CppProcessor<T>::generate_check_field_function()
+void CppProcessor<T>::GenerateCheckFieldFunction()
 {
-    m_head_string += "    " + this->m_object_name + "() {};\n" +
+    m_headString += "    " + this->m_object_name + "() {};\n" +
                      "    ~" + this->m_object_name + "() {};\n\n";
 
-    m_head_string += "    uint32_t flowbuffer_size() const\n";
-    m_head_string += "    {\n";
-    m_head_string += "        return *(uint32_t *)((uint8_t *)&this->m_this - this->m_this._self);\n";
-    m_head_string += "    }\n\n";
+    m_headString += "    uint32_t flowbuffer_size() const\n";
+    m_headString += "    {\n";
+    m_headString += "        return *(uint32_t *)((uint8_t *)&this->m_this - this->m_this._self);\n";
+    m_headString += "    }\n\n";
 
-    m_head_string += "    template<typename T> T calc_addr(handle offset) const\n";
-    m_head_string += "    {\n";
-    m_head_string += "        return reinterpret_cast<T>((uint8_t *)&this->m_this - this->m_this._self + offset);\n";
-    m_head_string += "    }\n";
+    m_headString += "    template<typename T> T calc_addr(handle offset) const\n";
+    m_headString += "    {\n";
+    m_headString += "        return reinterpret_cast<T>((uint8_t *)&this->m_this - this->m_this._self + offset);\n";
+    m_headString += "    }\n";
 
-    m_head_string += R"(
+    m_headString += R"(
     inline bool is_field_incompatible(uint32_t field_msg_offset, const uint32_t field_size) const
     {
         return field_msg_offset + field_size > m_this._size;
@@ -237,58 +241,58 @@ void CppProcessor<T>::generate_check_field_function()
 )";
 }
 
-template void CppProcessor<OneofDesc>::generate_check_field_function();
-template void CppProcessor<MessageDesc>::generate_check_field_function();
+template void CppProcessor<OneofDesc>::GenerateCheckFieldFunction();
+template void CppProcessor<MessageDesc>::GenerateCheckFieldFunction();
 
 
 template<class T>
-void CppProcessor<T>::generate_single_nested_raw_release(const std::string& field_name)
+void CppProcessor<T>::GenerateSingleNestedRawRelease(const std::string& fieldName)
 {
-    m_impl_string += "    auto* _" + field_name + " = " + field_name + "();\n" +
-        "    if (_" + field_name + " != nullptr) {\n" +
-        "        _" + field_name + "->check_and_release_raw(freed_addr);\n" +
+    m_implString += "    auto* _" + fieldName + " = " + fieldName + "();\n" +
+        "    if (_" + fieldName + " != nullptr) {\n" +
+        "        _" + fieldName + "->check_and_release_raw(freed_addr);\n" +
         "    }\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_single_nested_raw_release(const std::string& field_name);
-template void CppProcessor<MessageDesc>::generate_single_nested_raw_release(const std::string& field_name);
+template void CppProcessor<OneofDesc>::GenerateSingleNestedRawRelease(const std::string& fieldName);
+template void CppProcessor<MessageDesc>::GenerateSingleNestedRawRelease(const std::string& fieldName);
 
 template<class T>
-void CppProcessor<T>::generate_repeated_nested_raw_release(const std::string& field_name)
+void CppProcessor<T>::GenerateRepeatedNestedRawRelease(const std::string& fieldName)
 {
-    m_impl_string += "    auto _" + field_name + " = " + field_name + "();\n" +
-        "    uint32_t " + field_name + "_size = _" + field_name + ".size();\n" +
-        "    for (uint32_t i = 0; i < " + field_name + "_size; ++i) {\n" +
-        "        auto obj = _" + field_name + "[i];\n" +
+    m_implString += "    auto _" + fieldName + " = " + fieldName + "();\n" +
+        "    uint32_t " + fieldName + "_size = _" + fieldName + ".size();\n" +
+        "    for (uint32_t i = 0; i < " + fieldName + "_size; ++i) {\n" +
+        "        auto obj = _" + fieldName + "[i];\n" +
         "        if (obj != nullptr) {\n" +
         "            obj->check_and_release_raw(freed_addr);\n" +
         "        }\n" +
         "    }\n";
 }
 
-template void CppProcessor<MessageDesc>::generate_repeated_nested_raw_release(const std::string& field_name);
+template void CppProcessor<MessageDesc>::GenerateRepeatedNestedRawRelease(const std::string& fieldName);
 
 template<class T>
-void CppProcessor<T>::generate_serialize_function()
+void CppProcessor<T>::GenerateSerializeFunction()
 {
     if (this->m_object_desc->has_raw()) {
-        generate_serialize_function_with_raw();
+        GenerateSerializeFunctionWithRaw();
     } else {
-        generate_serialize_function_without_raw();
+        GenerateSerializeFunctionWithoutRaw();
     }
 }
 
-template void CppProcessor<OneofDesc>::generate_serialize_function();
-template void CppProcessor<MessageDesc>::generate_serialize_function();
+template void CppProcessor<OneofDesc>::GenerateSerializeFunction();
+template void CppProcessor<MessageDesc>::GenerateSerializeFunction();
 
 
 template<class T>
-void CppProcessor<T>::generate_deserialize_function()
+void CppProcessor<T>::GenerateDeserializeFunction()
 {
-    m_head_string += "    static " + this->m_object_name + " *deserialize(FlowbufSgl *ptr);\n";
-    m_head_string += "    static " + this->m_object_name + " *deserialize(void *ptr);\n";
+    m_headString += "    static " + this->m_object_name + " *deserialize(FlowbufSgl *ptr);\n";
+    m_headString += "    static " + this->m_object_name + " *deserialize(void *ptr);\n";
 
-    m_impl_string += this->m_object_name + "* " + this->m_object_name + "::deserialize(FlowbufSgl *ptr)\n{\n" +
+    m_implString += this->m_object_name + "* " + this->m_object_name + "::deserialize(FlowbufSgl *ptr)\n{\n" +
         "    if (ptr == nullptr || ptr->sge_num == 0) {\n" +
         "        return nullptr;\n" +
         "    }\n" +
@@ -297,7 +301,7 @@ void CppProcessor<T>::generate_deserialize_function()
         "    flowbuf_convert_sgl(*ptr, sgl);\n";
 
     if (this->m_object_desc->has_raw()) {
-            m_impl_string += "    " + this->m_object_name + "* obj = flowbuf::deserialize<" + this->m_object_name +
+            m_implString += "    " + this->m_object_name + "* obj = flowbuf::deserialize<" + this->m_object_name +
             ">((uint8_t*)(uintptr_t)sgl.sge[0].addr, sgl.sge[0].length);\n" +
             "    if (obj == nullptr) {\n" +
             "        return nullptr;\n" +
@@ -310,12 +314,12 @@ void CppProcessor<T>::generate_deserialize_function()
             "    return obj;\n" +
             "}\n\n";
     } else {
-        m_impl_string += "    return flowbuf::deserialize<" + this->m_object_name +
+        m_implString += "    return flowbuf::deserialize<" + this->m_object_name +
             ">((uint8_t*)(uintptr_t)sgl.sge[0].addr, sgl.sge[0].length);\n" +
             "}\n\n";
     }
 
-    m_impl_string += this->m_object_name + "* " + this->m_object_name + "::deserialize(void *ptr)\n" +
+    m_implString += this->m_object_name + "* " + this->m_object_name + "::deserialize(void *ptr)\n" +
         "{\n" +
         "    if (ptr == nullptr) {\n" +
         "        return nullptr;\n" +
@@ -326,7 +330,7 @@ void CppProcessor<T>::generate_deserialize_function()
         "    }\n";
 
     if (this->m_object_desc->has_raw()) {
-            m_impl_string += "    " + this->m_object_name + "* obj = flowbuf::deserialize<" + this->m_object_name +
+            m_implString += "    " + this->m_object_name + "* obj = flowbuf::deserialize<" + this->m_object_name +
             ">((uint8_t*)(uintptr_t)sgl->sge[0].addr, sgl->sge[0].length);\n" +
             "    if (obj == nullptr) {\n" +
             "        return nullptr;\n" +
@@ -339,14 +343,14 @@ void CppProcessor<T>::generate_deserialize_function()
             "    return obj;\n" +
             "}\n\n";
     } else {
-        m_impl_string += "    return flowbuf::deserialize<" + this->m_object_name +
+        m_implString += "    return flowbuf::deserialize<" + this->m_object_name +
             ">((uint8_t*)(uintptr_t)sgl->sge[0].addr, sgl->sge[0].length);\n" +
             "}\n\n";
     }
 }
 
-template void CppProcessor<OneofDesc>::generate_deserialize_function();
-template void CppProcessor<MessageDesc>::generate_deserialize_function();
+template void CppProcessor<OneofDesc>::GenerateDeserializeFunction();
+template void CppProcessor<MessageDesc>::GenerateDeserializeFunction();
 
 template<class T>
 void CppProcessor<T>::generate_array_code(const shared_ptr<const FieldDesc>& field_desc)
@@ -408,87 +412,87 @@ template
 string CppProcessor<MessageDesc>::generate_deprecated_attribute(const shared_ptr<const FieldDesc>& field_desc) const;
 
 template<class T>
-string CppProcessor<T>::get_head_code() const
+string CppProcessor<T>::GetHeadCode() const
 {
-    return m_head_string;
+    return m_headString;
 }
 
-template string CppProcessor<OneofDesc>::get_head_code() const;
-template string CppProcessor<MessageDesc>::get_head_code() const;
+template string CppProcessor<OneofDesc>::GetHeadCode() const;
+template string CppProcessor<MessageDesc>::GetHeadCode() const;
 
 template<class T>
-string CppProcessor<T>::get_impl_code() const
+string CppProcessor<T>::GetImplCode() const
 {
-    return m_impl_string;
+    return m_implString;
 }
 
-template string CppProcessor<OneofDesc>::get_impl_code() const;
-template string CppProcessor<MessageDesc>::get_impl_code() const;
+template string CppProcessor<OneofDesc>::GetImplCode() const;
+template string CppProcessor<MessageDesc>::GetImplCode() const;
 
 template<class T>
-void CppProcessor<T>::generate_parameterless_serialize_common_part()
+void CppProcessor<T>::GenerateParameterlessSerializeCommonPart()
 {
-    m_head_string += "    FlowbufSgl serialize()\n";
-    m_head_string += "    {\n";
-    m_head_string += "        FlowbufSge sges[FLOWBUF_SGE_NUM];\n";
-    m_head_string += "        FlowbufSglDynamic sgl_d = {sges, 1};\n";
-    m_head_string += "        FlowbufSgl sgl;\n";
-    m_head_string += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
-    m_head_string += "        uint32_t offset = *(uint32_t *)base_addr;\n";
-    m_head_string += "        struct FlowbufSge *sge = sgl_d.sge;\n\n";
-    m_head_string += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
-    m_head_string += "        sge->addr = (uint64_t)base_addr;\n";
-    m_head_string += "        sge->length = offset;\n";
-    m_head_string += "        sge->flag = 0;\n";
+    m_headString += "    FlowbufSgl serialize()\n";
+    m_headString += "    {\n";
+    m_headString += "        FlowbufSge sges[FLOWBUF_SGE_NUM];\n";
+    m_headString += "        FlowbufSglDynamic sgl_d = {sges, 1};\n";
+    m_headString += "        FlowbufSgl sgl;\n";
+    m_headString += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
+    m_headString += "        uint32_t offset = *(uint32_t *)base_addr;\n";
+    m_headString += "        struct FlowbufSge *sge = sgl_d.sge;\n\n";
+    m_headString += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
+    m_headString += "        sge->addr = (uint64_t)base_addr;\n";
+    m_headString += "        sge->length = offset;\n";
+    m_headString += "        sge->flag = 0;\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_parameterless_serialize_common_part();
-template void CppProcessor<MessageDesc>::generate_parameterless_serialize_common_part();
+template void CppProcessor<OneofDesc>::GenerateParameterlessSerializeCommonPart();
+template void CppProcessor<MessageDesc>::GenerateParameterlessSerializeCommonPart();
 
 template<class T>
-void CppProcessor<T>::generate_parametric_serialize_common_part()
+void CppProcessor<T>::GenerateParametricSerializeCommonPart()
 {
-    m_head_string += "    int serialize(FlowbufSgl *sgl)\n";
-    m_head_string += "    {\n";
-    m_head_string += "        if (sgl == nullptr) {\n";
-    m_head_string += "            return -1;\n";
-    m_head_string += "        }\n";
-    m_head_string += "        FlowbufSge sges[FLOWBUF_SGE_NUM];\n";
-    m_head_string += "        FlowbufSglDynamic sgl_d = {sges, 1};\n";
-    m_head_string += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
-    m_head_string += "        uint32_t offset = *(uint32_t *)base_addr;\n";
-    m_head_string += "        FlowbufSge *sge = sgl_d.sge;\n\n";
-    m_head_string += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
-    m_head_string += "        sge->addr = (uint64_t)base_addr;\n";
-    m_head_string += "        sge->length = offset;\n";
-    m_head_string += "        sge->flag = 0;\n";
-    m_head_string += "        flowbuf_convert_sgl(sgl_d, *sgl);\n\n";
+    m_headString += "    int serialize(FlowbufSgl *sgl)\n";
+    m_headString += "    {\n";
+    m_headString += "        if (sgl == nullptr) {\n";
+    m_headString += "            return -1;\n";
+    m_headString += "        }\n";
+    m_headString += "        FlowbufSge sges[FLOWBUF_SGE_NUM];\n";
+    m_headString += "        FlowbufSglDynamic sgl_d = {sges, 1};\n";
+    m_headString += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
+    m_headString += "        uint32_t offset = *(uint32_t *)base_addr;\n";
+    m_headString += "        FlowbufSge *sge = sgl_d.sge;\n\n";
+    m_headString += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
+    m_headString += "        sge->addr = (uint64_t)base_addr;\n";
+    m_headString += "        sge->length = offset;\n";
+    m_headString += "        sge->flag = 0;\n";
+    m_headString += "        flowbuf_convert_sgl(sgl_d, *sgl);\n\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_parametric_serialize_common_part();
-template void CppProcessor<MessageDesc>::generate_parametric_serialize_common_part();
+template void CppProcessor<OneofDesc>::GenerateParametricSerializeCommonPart();
+template void CppProcessor<MessageDesc>::GenerateParametricSerializeCommonPart();
 
 template<class T>
-void CppProcessor<T>::generate_parametric_serialize_common_part_dynamic()
+void CppProcessor<T>::GenerateParametricSerializeCommonPartDynamic()
 {
-    m_head_string += "    int serialize(void *ptr)\n";
-    m_head_string += "    {\n";
-    m_head_string += "        if (ptr == nullptr) {\n";
-    m_head_string += "            return -1;\n";
-    m_head_string += "        }\n";
-    m_head_string += "        FlowbufSglDynamic *sgl_d = (FlowbufSglDynamic *)ptr;\n";
-    m_head_string += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
-    m_head_string += "        uint32_t offset = *(uint32_t *)base_addr;\n";
-    m_head_string += "        FlowbufSge *sge = sgl_d->sge;\n\n";
-    m_head_string += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
-    m_head_string += "        sge->addr = (uint64_t)base_addr;\n";
-    m_head_string += "        sge->length = offset;\n";
-    m_head_string += "        sge->flag = 0;\n";
-    m_head_string += "        sgl_d->sge_num = 1;\n\n";
+    m_headString += "    int serialize(void *ptr)\n";
+    m_headString += "    {\n";
+    m_headString += "        if (ptr == nullptr) {\n";
+    m_headString += "            return -1;\n";
+    m_headString += "        }\n";
+    m_headString += "        FlowbufSglDynamic *sgl_d = (FlowbufSglDynamic *)ptr;\n";
+    m_headString += "        uint8_t *base_addr = (uint8_t *)&this->m_this - m_this._self;\n";
+    m_headString += "        uint32_t offset = *(uint32_t *)base_addr;\n";
+    m_headString += "        FlowbufSge *sge = sgl_d->sge;\n\n";
+    m_headString += "        *(handle *)(base_addr + sizeof(uint32_t)) = m_this._self;\n";
+    m_headString += "        sge->addr = (uint64_t)base_addr;\n";
+    m_headString += "        sge->length = offset;\n";
+    m_headString += "        sge->flag = 0;\n";
+    m_headString += "        sgl_d->sge_num = 1;\n\n";
 }
 
-template void CppProcessor<OneofDesc>::generate_parametric_serialize_common_part_dynamic();
-template void CppProcessor<MessageDesc>::generate_parametric_serialize_common_part_dynamic();
+template void CppProcessor<OneofDesc>::GenerateParametricSerializeCommonPartDynamic();
+template void CppProcessor<MessageDesc>::GenerateParametricSerializeCommonPartDynamic();
 
 }
 }

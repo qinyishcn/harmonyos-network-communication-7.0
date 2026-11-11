@@ -408,8 +408,8 @@ napi_value CreateResponseCache(napi_env env, napi_callback_info info)
         return ThrowNapiError(env, Error::InvalidParameter, Errors::Interface::CreateCache());
     }
 
-    auto finalizeResponseCache = +[](napi_env env, void *finalize_data, void *finalize_hint) {
-        delete static_cast<std::shared_ptr<AsyncResponseCache> *>(finalize_data);
+    auto finalizeResponseCache = +[](napi_env env, void *finalizeData, void *finalizeHint) {
+        delete static_cast<std::shared_ptr<AsyncResponseCache> *>(finalizeData);
     };
     if (napi_wrap(env, proxyToCache, cache, finalizeResponseCache, nullptr, nullptr) != napi_ok) {
         return ThrowNapiError(env, Error::InvalidParameter, Errors::Interface::CreateCache());

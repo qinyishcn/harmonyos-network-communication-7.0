@@ -55,12 +55,12 @@ DataRequestResult NapiDataRequester::RequestData(size_t bytesRequested, long tim
         // Wait until JS thread sends data
         std::unique_lock lk(currentRequestContext_->mutex);
         if (!currentRequestContext_->cv.wait_for(lk, std::chrono::milliseconds(timeoutMs), [weak] {
-                auto strong = weak.lock();
-                if (strong) {
-                    return strong->currentRequestContext_->ready;
-                }
-                return false;
-            })) {
+            auto strong = weak.lock();
+            if (strong) {
+                return strong->currentRequestContext_->ready;
+            }
+            return false;
+        })) {
             std::lock_guard lock(currentRequestContext_->pauseAccessMutex);
             if (!currentRequestContext_->ready) {
                 currentRequestContext_->reportResultViaCallback = true;

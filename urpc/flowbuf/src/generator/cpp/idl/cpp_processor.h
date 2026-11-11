@@ -28,8 +28,8 @@ namespace cpp {
 using namespace std;
 
 struct BaseType {
-    string m_type_name;
-    uint32_t m_type_size;
+    string mTypeName;
+    uint32_t mTypeSize;
 };
 
 constexpr int PARAM_TAIL_LENGTH = 2;
@@ -41,41 +41,41 @@ std::string get_lower_fieldname(const shared_ptr<const FieldDesc>& field_desc);
 template <class T>
 class CppProcessor : public FlowBufProcessor<T> {
 public:
-    explicit CppProcessor(const shared_ptr<FileDesc> file_desc, const std::shared_ptr<T> object_desc)
-        : FlowBufProcessor<T>(file_desc, object_desc),
-        m_default_field_num(0) {}
+    explicit CppProcessor(const shared_ptr<FileDesc> file_desc, const std::shared_ptr<T> objectDesc)
+        : FlowBufProcessor<T>(file_desc, objectDesc),
+        m_defaultFieldNum(0) {}
     ~CppProcessor() override {};
-    bool generate_code() override;
+    bool GenerateCode() override;
 
     void generate_array_code(const std::shared_ptr<const FieldDesc>& field_desc);
     void generate_single_code(const std::shared_ptr<const FieldDesc>& field_desc);
-    void generate_serialize_function_without_raw();
-    void generate_serialize_function_with_raw();
-    void generate_helper_code();
-    void generate_check_field_function();
-    void generate_single_nested_raw_release(const std::string& field_name);
-    void generate_repeated_nested_raw_release(const std::string& field_name);
-    string get_head_code() const;
-    string get_impl_code() const;
+    void GenerateSerializeFunctionWithoutRaw();
+    void GenerateSerializeFunctionWithRaw();
+    void GenerateHelperCode();
+    void GenerateCheckFieldFunction();
+    void GenerateSingleNestedRawRelease(const std::string& fieldName);
+    void GenerateRepeatedNestedRawRelease(const std::string& fieldName);
+    string GetHeadCode() const;
+    string GetImplCode() const;
 
 protected:
     string generate_deprecated_attribute(const std::shared_ptr<const FieldDesc>& field_desc) const;
 
-    uint32_t m_default_field_num;
-    string m_head_string;
-    string m_impl_string;
+    uint32_t m_defaultFieldNum;
+    string m_headString;
+    string m_implString;
 
 private:
     // code frame
-    void generate_serialize_function();
-    void generate_deserialize_function();
-    virtual void generate_field_offset() = 0;
-    virtual void generate_static_function() = 0;
-    virtual void generate_raw_release_function() = 0;
-    virtual void generate_field_function() = 0;
-    virtual void generate_self_definition() = 0;
-    virtual void generate_rawdata_serialize() = 0;
-    virtual void generate_rawdata_deserialize() = 0;
+    void GenerateSerializeFunction();
+    void GenerateDeserializeFunction();
+    virtual void GenerateFieldOffset() = 0;
+    virtual void GenerateStaticFunction() = 0;
+    virtual void GenerateRawReleaseFunction() = 0;
+    virtual void GenerateFieldFunction() = 0;
+    virtual void GenerateSelfDefinition() = 0;
+    virtual void GenerateRawdataSerialize() = 0;
+    virtual void GenerateRawdataDeserialize() = 0;
 
     // function implement
     virtual void generate_scalar_set_code(const std::shared_ptr<const FieldDesc>& field_desc) = 0;
@@ -96,9 +96,9 @@ private:
     virtual void generate_oneof_get_code(const std::shared_ptr<const FieldDesc>& field_desc) = 0;
     virtual void generate_rawdata_get_code(const std::shared_ptr<const FieldDesc>& field_desc) = 0;
 
-    void generate_parameterless_serialize_common_part();
-    void generate_parametric_serialize_common_part();
-    void generate_parametric_serialize_common_part_dynamic();
+    void GenerateParameterlessSerializeCommonPart();
+    void GenerateParametricSerializeCommonPart();
+    void GenerateParametricSerializeCommonPartDynamic();
 };
 }
 }

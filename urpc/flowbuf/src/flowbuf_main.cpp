@@ -58,7 +58,7 @@ int main(int argc, char *argv[])
             }
         }
     } else {
-        if (!mkdirs(dir)) {
+        if (!Mkdirs(dir)) {
             return -1;
         }
 

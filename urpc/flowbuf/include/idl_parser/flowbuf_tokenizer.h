@@ -19,8 +19,8 @@
 #include <string>
 
 namespace flowbuf {
-bool read_file(const std::string &filename, std::string &outbuf);
-std::string get_filename(const std::string &idl_file);
+bool ReadFileContent(const std::string &filename, std::string &outbuf);
+std::string GetFilename(const std::string &idl_file);
 
 enum TokenizerType {
     TOKENIZER_TYPE_INIT = 0,

@@ -20,18 +20,18 @@
 #include "quic_certificate.h"
 #include "quic_utils.h"
 
-struct Rcp_QuicSessionInner {
+struct RcpQuicSessionInner {
     std::string id;
 };
 
 Rcp_QuicSession *HMS_Rcp_QuicCreateSession()
 {
-    return new Rcp_QuicSessionInner;
+    return new RcpQuicSessionInner;
 }
 
 void HMS_Rcp_QuicDestroySession(Rcp_QuicSession *session)
 {
-    delete static_cast<Rcp_QuicSessionInner *>(session);
+    delete static_cast<RcpQuicSessionInner *>(session);
 }
 
 Rcp_QuicConn *HMS_Rcp_QuicConnCreate(char *alpn, void *userObject)
@@ -45,7 +45,7 @@ Rcp_QuicConn *HMS_Rcp_QuicConnCreate(char *alpn, void *userObject)
 
     auto connHandle = std::make_shared<Rcp_QuicConnHandleInner>(quicConnectionContext);
     quicConnectionContext->handle = connHandle.get();
-    auto result = new Rcp_QuicConnHandle;
+    auto result = new RcpQuicConnHandle;
     *(result) = connHandle;
     return result;
 }
@@ -77,7 +77,7 @@ void SetupConnectedCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onConnected callback: user object is null");
             return;
         }
-        auto handle = static_cast<Rcp_QuicConnHandle *>(user);
+        auto handle = static_cast<RcpQuicConnHandle *>(user);
         std::shared_ptr<QuicConnectionContext> ctx = (*handle)->context;
         if (!ctx) {
             QUIC_LOGW("EAT onConnected callback: Connection already destroyed");
@@ -98,7 +98,7 @@ void SetupErrorCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onConnected callback: user object is null");
             return;
         }
-        auto handle = (Rcp_QuicConnHandle *)user;
+        auto handle = (RcpQuicConnHandle *)user;
         std::shared_ptr<QuicConnectionContext> ctx = (*handle)->context;
         if (!ctx) {
             QUIC_LOGW("EAT onConnected callback: Connection already destroyed");
@@ -118,7 +118,7 @@ void SetupClosedCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onClosed callback: user object is null");
             return;
         }
-        auto handle = (Rcp_QuicConnHandle *)user;
+        auto handle = (RcpQuicConnHandle *)user;
         EAT_Worker *worker = QuicConnectionWorker::GetInstance().GetWorker();
         if (worker != nullptr) {
             EAT_WorkerDeleteEat(worker, eat);
@@ -153,7 +153,7 @@ void SetupStreamCreatedCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onQuicStreamCreated callback: user object is null");
             return;
         }
-        auto handle = (Rcp_QuicConnHandle *)user;
+        auto handle = (RcpQuicConnHandle *)user;
         std::shared_ptr<QuicConnectionContext> ctx = (*handle)->context;
         if (!ctx) {
             QUIC_LOGW("EAT onQuicStreamCreated callback: Connection already destroyed, streamId=%lu", streamId);
@@ -176,7 +176,7 @@ void SetupStreamCreatedCallback(EAT_ApiEventHandler &eventHandler)
     };
 }
 
-EAT_ErrorCode VerifyCertificateWithCallback(QuicConnectionContext *ctx, Rcp_QuicConnHandle *handle,
+EAT_ErrorCode VerifyCertificateWithCallback(QuicConnectionContext *ctx, RcpQuicConnHandle *handle,
                                             const unsigned char **certs, size_t *certLens, uint32_t certChainCnt)
 {
     if (ctx->certAuthorityCallback != nullptr) {
@@ -218,7 +218,7 @@ void SetupCertificateVerifyCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onCertificateVerify callback: user object is null");
             return EAT_ERROR_CODE_FAILED;
         }
-        auto handle = (Rcp_QuicConnHandle *)user;
+        auto handle = (RcpQuicConnHandle *)user;
         std::shared_ptr<QuicConnectionContext> ctx = (*handle)->context;
         if (!ctx) {
             QUIC_LOGW("EAT onCertificateVerify callback: Connection already destroyed");
@@ -257,7 +257,7 @@ void SetupNewSessionCallback(EAT_ApiEventHandler &eventHandler)
             QUIC_LOGE("EAT onNewSessionWithUserObj callback: user object is null");
             return false;
         }
-        auto handle = (Rcp_QuicConnHandle *)user;
+        auto handle = (RcpQuicConnHandle *)user;
         std::shared_ptr<QuicConnectionContext> ctx = (*handle)->context;
         if (!ctx) {
             QUIC_LOGW("EAT onNewSessionWithUserObj callback: Connection already destroyed");
@@ -342,8 +342,8 @@ void SetupEventHandlers(EAT_ApiEventHandler &eventHandler, void *conn)
     SetupNewSessionCallback(eventHandler);
     SetupStreamEventCallback(eventHandler);
     SetupReceiveStreamDataCallback(eventHandler);
-    auto handle = (Rcp_QuicConnHandle *)conn;
-    auto newHandle = new Rcp_QuicConnHandle;
+    auto handle = (RcpQuicConnHandle *)conn;
+    auto newHandle = new RcpQuicConnHandle;
     *newHandle = *handle;
     eventHandler.user = newHandle;
 }
@@ -363,7 +363,7 @@ Rcp_QuicErrorCode GetEatResources(EAT_IoOps **ioOps, EAT_Worker **worker, QuicCo
     return RCP_QUIC_ERROR_CODE_SUCCESS;
 }
 
-Rcp_QuicErrorCode InitializeEatConnection(QuicConnectionContext *ctx, Rcp_QuicConnHandle *handle,
+Rcp_QuicErrorCode InitializeEatConnection(QuicConnectionContext *ctx, RcpQuicConnHandle *handle,
                                           const EAT_ApiEventHandler &eventHandler)
 {
     EAT_IoOps *ioOps;
@@ -397,7 +397,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnConnect(Rcp_QuicSession *session, Rcp_QuicConn
         QUIC_LOGE("HMS_Rcp_QuicConnOpen: Invalid parameters");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnOpen: Connection already destroyed");
@@ -420,7 +420,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnConnect(Rcp_QuicSession *session, Rcp_QuicConn
     SetupEventHandlers(eventHandler, conn);
     Rcp_QuicErrorCode initRet = InitializeEatConnection(ctx.get(), handle, eventHandler);
     if (initRet != RCP_QUIC_ERROR_CODE_SUCCESS) {
-        delete static_cast<Rcp_QuicConnHandle *>(eventHandler.user);
+        delete static_cast<RcpQuicConnHandle *>(eventHandler.user);
         return initRet;
     }
     QUIC_LOGI("HMS_Rcp_QuicConnOpen: Connection started successfully");
@@ -434,7 +434,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnDestroy(Rcp_QuicConn *conn)
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
 
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     delete handle;
     if (ctx == nullptr) {

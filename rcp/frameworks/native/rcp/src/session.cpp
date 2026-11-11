@@ -51,7 +51,7 @@ std::shared_ptr<Session> DefaultSessionFactory::CreateSession(const std::string 
                                                               const SessionConfiguration &configuration,
                                                               const std::shared_ptr<RequestProxy> &proxy)
 {
-    std::shared_ptr<Session> session(new HttpSession(id, configuration, proxy));
+    std::shared_ptr<Session> session = std::make_shared<HttpSession>(id, configuration, proxy);
     session->SetDefaultNetworkListenerId(DefaultNetworkListener::RegisterDefaultNetworkListenerForSession(session));
     return session;
 }
@@ -59,7 +59,7 @@ std::shared_ptr<Session> DefaultSessionFactory::CreateSession(const std::string 
 std::shared_ptr<Session> DefaultSessionFactory::CreateSession(const SessionConfiguration &configuration,
                                                               const std::shared_ptr<RequestProxy> &proxy)
 {
-    std::shared_ptr<Session> session(new HttpSession(configuration, proxy));
+    std::shared_ptr<Session> session = std::make_shared<HttpSession>(configuration, proxy);
     session->SetDefaultNetworkListenerId(DefaultNetworkListener::RegisterDefaultNetworkListenerForSession(session));
     return session;
 }

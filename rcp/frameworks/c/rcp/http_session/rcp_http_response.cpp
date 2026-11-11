@@ -44,7 +44,7 @@ static Rcp_DebugInfo *RcpToCDebugInfo(const std::vector<DebugInfo> &debugInfos)
             return head;
         }
         if (memcpy_s(const_cast<char *>(ptr->data.buffer), ptr->data.length + 1,
-                      element.data.c_str(), ptr->data.length + 1) != EOK) {
+            element.data.c_str(), ptr->data.length + 1) != EOK) {
             free(const_cast<char *>(ptr->data.buffer));
             free(ptr);
             return head;

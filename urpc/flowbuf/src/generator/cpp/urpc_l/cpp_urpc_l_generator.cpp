@@ -23,36 +23,36 @@
 using namespace std;
 namespace flowbuf {
 namespace urpc_l {
-bool CppUrpcLGenerator::generate_onefile(const FileDesc &fd, const string &output_path)
+bool CppUrpcLGenerator::generate_onefile(const FileDesc &fd, const string &outputPath)
 {
-    m_file_name = fd.get_name();
+    m_fileName = fd.get_name();
     m_namespace = fd.get_package();
-    m_out_path = output_path;
+    m_outPath = outputPath;
     if (!check_service_legitimate(fd)) {
         return false;
     }
 
-    if (!open_file(m_head_code_fs, m_out_path + m_file_name + ".urpc.fb.h")) {
+    if (!open_file(m_headCodeFs, m_outPath + m_fileName + ".urpc.fb.h")) {
         return false;
     }
 
-    if (!open_file(m_impl_code_fs, m_out_path + m_file_name + ".urpc.fb.cpp")) {
-        close_file(m_head_code_fs);
+    if (!open_file(m_implCodeFs, m_outPath + m_fileName + ".urpc.fb.cpp")) {
+        close_file(m_headCodeFs);
         return false;
     }
 
     shared_ptr<FileDesc> file_desc = make_shared<FileDesc>(fd);
     CppUrpcLProcessor processor(file_desc);
-    if (!processor.generate_code()) {
-        close_file(m_head_code_fs);
-        close_file(m_impl_code_fs);
+    if (!processor.GenerateCode()) {
+        close_file(m_headCodeFs);
+        close_file(m_implCodeFs);
         return false;
     }
 
-    m_head_code_fs << CppCommon::generate_copyright();
-    m_impl_code_fs << CppCommon::generate_copyright();
-    m_head_code_fs << processor.get_head_code();
-    m_impl_code_fs << processor.get_impl_code();
+    m_headCodeFs << CppCommon::GenerateCopyright();
+    m_implCodeFs << CppCommon::GenerateCopyright();
+    m_headCodeFs << processor.GetHeadCode();
+    m_implCodeFs << processor.GetImplCode();
 
     return !m_err;
 }

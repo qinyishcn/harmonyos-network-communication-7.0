@@ -86,7 +86,7 @@ int32_t GetSizeByFd(int32_t fd, uint32_t &size)
         LOGE(TAG, "Fstat error or file size is too big.");
         return NSTACKX_EFAILED;
     }
-    size = (uint32_t)file.st_size;
+    size = static_cast<uint32_t>(file.st_size);
     return NSTACKX_EOK;
 }
 

@@ -76,13 +76,6 @@ bool EAT_LogIsON(EAT_LogLevel level, EAT_LogModuleId module);
         }                                                                               \
     } while (0)
 
-#define EAT_LOG_IF(condition_, level_, frm_, ...)                            \
-    do {                                                                     \
-        if (condition_) {                                                    \
-            EAT_LOG(level_, EAT_LOG_MODULE_ID_CURRENT, frm_, ##__VA_ARGS__); \
-        }                                                                    \
-    } while (0)
-
 #define EAT_LOG_FATAL(frm_, ...) EAT_LOG(EAT_LOG_LVL_FATAL, EAT_LOG_MODULE_ID_CURRENT, frm_, ##__VA_ARGS__)
 #define EAT_LOG_ERR(frm_, ...) EAT_LOG(EAT_LOG_LVL_ERROR, EAT_LOG_MODULE_ID_CURRENT, frm_, ##__VA_ARGS__)
 #define EAT_LOG_WARN(frm_, ...) EAT_LOG(EAT_LOG_LVL_WARNING, EAT_LOG_MODULE_ID_CURRENT, frm_, ##__VA_ARGS__)

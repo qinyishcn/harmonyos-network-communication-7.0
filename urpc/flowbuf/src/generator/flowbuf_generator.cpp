@@ -57,11 +57,11 @@ void FlowbufGenerator::close_file(std::fstream &code_fs) const
 }
 
 bool FlowbufGenerator::generate_allfiles(const std::vector<std::shared_ptr<FileDesc>> files_desc,
-    const std::vector<std::string> &output_path)
+    const std::vector<std::string> &outputPath)
 {
     bool succeed = true;
     for (uint32_t i = 0; i < files_desc.size(); i++) {
-        if (!generate_onefile(*files_desc[i], output_path[i])) {
+        if (!generate_onefile(*files_desc[i], outputPath[i])) {
             succeed = false;
         }
     }

@@ -735,12 +735,14 @@ void CloseScope(napi_env env, napi_handle_scope scope)
 
 static constexpr const char *RCP_UV_SYNC_QUEUE_NAME = "RCP_UV_SYNC_QUEUE_NAME";
 
-static std::map<uint64_t, std::shared_ptr<AsyncCallbackQueue>>& GetHandlerQueueMapInstance() {
+static std::map<uint64_t, std::shared_ptr<AsyncCallbackQueue>>& GetHandlerQueueMapInstance()
+{
     static std::map<uint64_t, std::shared_ptr<AsyncCallbackQueue>> g_handlerQueueMap;
     return g_handlerQueueMap;
 }
 
-static std::mutex& GetMutexInstance() {
+static std::mutex& GetMutexInstance()
+{
     static std::mutex g_mutex;
     return g_mutex;
 }

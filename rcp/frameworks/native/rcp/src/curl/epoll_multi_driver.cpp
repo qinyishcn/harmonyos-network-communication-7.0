@@ -80,7 +80,7 @@ void EpollMultiDriver::Initialize()
     // https://curl.se/libcurl/c/CURLMOPT_TIMERFUNCTION.html
     // Pass a pointer to your callback function, which should match the prototype shown above.
     // Certain features, such as timeouts and retries, require you to call libcurl even
-    // when there is no activity on the file descriptors.
+    // when there is no traffic on the file descriptors.
     // Your callback function timer_callback should install a single non-repeating timer
     // with an expire time of timeout_ms milliseconds. When that timer fires, call either
     // curl_multi_socket_action or curl_multi_perform, depending on which interface you use.
