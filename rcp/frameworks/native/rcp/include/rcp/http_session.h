@@ -109,9 +109,11 @@ private:
         std::shared_ptr<RequestProxy> requestProxy_;
     };
 
+public:
     HttpSession(std::string id, SessionConfiguration configuration, std::shared_ptr<RequestProxy> proxy);
     HttpSession(SessionConfiguration configuration, std::shared_ptr<RequestProxy> proxy);
 
+private:
     void SetDefaultConfiguration(const std::shared_ptr<Request> &request,
                                  const std::optional<Configuration> &configuration,
                                  const std::function<std::shared_ptr<Headers>()> &headersMaker);

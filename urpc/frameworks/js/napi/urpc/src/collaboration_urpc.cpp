@@ -28,24 +28,20 @@
 #include "urpc.h"
 #include "types.h"
 #include <hilog/log.h>
+#include "collaboration_urpc_js_assets.h"
 
 using namespace Urpc;
-
-extern const char _binary_collaboration_urpc_js_start[];
-extern const char _binary_collaboration_urpc_js_end[];
-extern const char _binary_collaboration_urpc_abc_start[];
-extern const char _binary_collaboration_urpc_abc_end[];
 
 // if your module name is xxx, the functions is NAPI_xxx_GetJSCode
 // if your module name is yyy.xxx, the functions is NAPI_yyy_xxx_GetJSCode
 extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_urpc_GetJSCode(const char **buf, int *bufLen)
 {
     if (buf != nullptr) {
-        *buf = _binary_collaboration_urpc_js_start;
+        *buf = &BINARY_COLLABORATION_URPC_JS_START;
     }
 
     if (bufLen != nullptr) {
-        *bufLen = static_cast<int>(_binary_collaboration_urpc_js_end - _binary_collaboration_urpc_js_start);
+        *bufLen = static_cast<int>(&BINARY_COLLABORATION_URPC_JS_END - &BINARY_COLLABORATION_URPC_JS_START);
     }
 }
 // if your module name is xxx, the functions is NAPI_xxx_GetABCCode
@@ -53,10 +49,10 @@ extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_urpc_G
 extern "C" __attribute__((visibility("default"))) void NAPI_collaboration_urpc_GetABCCode(const char **buf, int *buflen)
 {
     if (buf != nullptr) {
-        *buf = _binary_collaboration_urpc_abc_start;
+        *buf = &BINARY_COLLABORATION_URPC_ABC_START;
     }
     if (buflen != nullptr) {
-        *buflen = static_cast<int>(_binary_collaboration_urpc_abc_end - _binary_collaboration_urpc_abc_start);
+        *buflen = static_cast<int>(&BINARY_COLLABORATION_URPC_ABC_END - &BINARY_COLLABORATION_URPC_ABC_START);
     }
 }
 
@@ -77,6 +73,7 @@ static constexpr const uint32_t ERROR_CODE_RETURN_DISCONNECT = ERROR_CODE_BASE +
 static constexpr const uint32_t ERROR_CODE_RETURN_LIMIT_REQ_NUMBER = ERROR_CODE_BASE + 5;
 static constexpr const uint32_t ERROR_CODE_RETURN_LIMIT_REQ_SIZE = ERROR_CODE_BASE + 6;
 static constexpr const uint32_t ERROR_CODE_RESUME_TRANSMIT_ERROR = ERROR_CODE_BASE + 8;
+static constexpr uint32_t MAX_FUNCTION_COUNT = 65535;
 
 static uint32_t g_urpcStubId = 0;
 static std::shared_ptr<UrpcClient> g_urpcClient = nullptr;
@@ -351,7 +348,8 @@ static void executeStubCreate([[maybe_unused]] napi_env env, void *data)
                     urpcConfig->connection.certificatePath.c_str(), GetUrpcCaPathAccessErrno());
             }
             HiviewDFX::HiLog::Info(LABEL,
-                "stubCreate connect start: ip=%{public}s port=%{public}u tls=%{public}d(from caPath) host=%{public}s caPath=%{public}s",
+                "stubCreate connect start: ip=%{public}s port=%{public}u tls=%{public}d(from caPath) "
+                "host=%{public}s caPath=%{public}s",
                 urpcConfig->connection.ip.c_str(), urpcConfig->connection.port,
                 urpcConfig->tlsSwitch ? 1 : 0, urpcConfig->connection.hostName.c_str(),
                 urpcConfig->connection.certificatePath.c_str());
@@ -368,7 +366,8 @@ static void executeStubCreate([[maybe_unused]] napi_env env, void *data)
             session = instance->Connect(connectionList);
             if (session == nullptr) {
                 HiviewDFX::HiLog::Error(LABEL,
-                    "stubCreate connect failed: ip=%{public}s port=%{public}u tls=%{public}d(from caPath) host=%{public}s caPath=%{public}s",
+                    "stubCreate connect failed: ip=%{public}s port=%{public}u tls=%{public}d(from caPath) "
+                    "host=%{public}s caPath=%{public}s",
                     urpcConfig->connection.ip.c_str(), urpcConfig->connection.port,
                     urpcConfig->tlsSwitch ? 1 : 0, urpcConfig->connection.hostName.c_str(),
                     urpcConfig->connection.certificatePath.c_str());
@@ -441,12 +440,17 @@ static napi_value StubCreate(napi_env env, napi_callback_info info)
     urpc_configNapiParser(urpcConfig).Parse(env, params[0]);
     auto funcListNapi = params[1];
     auto funcSize = NapiUtils::GetArrayLength(env, funcListNapi);
-    if (funcSize == 0) {
+    if (funcSize == 0 || funcSize > MAX_FUNCTION_COUNT) {
         napi_throw_error(env, std::to_string(ERROR_CODE_FUNC_NAME_ERROR).c_str(),
             GetErrorString(ERROR_CODE_FUNC_NAME_ERROR).c_str());
         return undefined;
     }
-    auto *funcVec = (UrpcFunctionInfo *)calloc(funcSize, sizeof(UrpcFunctionInfo));
+    auto *funcVec = static_cast<UrpcFunctionInfo *>(calloc(funcSize, sizeof(UrpcFunctionInfo)));
+    if (funcVec == nullptr) {
+        napi_throw_error(env, std::to_string(ERROR_CODE_FUNC_NAME_ERROR).c_str(),
+            GetErrorString(ERROR_CODE_FUNC_NAME_ERROR).c_str());
+        return undefined;
+    }
     for (uint32_t i = 0; i < funcSize; i++) {
         auto funcElem = NapiUtils::GetArrayElement(env, funcListNapi, i);
         auto funcName = NapiUtils::GetStringFromValueUtf8(env, funcElem);

@@ -29,9 +29,9 @@ public:
     bool open_file(std::fstream &code_fs, const std::string &file_path);
     void close_file(std::fstream &code_fs) const;
 
-    virtual bool generate_onefile(const FileDesc &fd, const std::string &output_path) = 0;
+    virtual bool generate_onefile(const FileDesc &fd, const std::string &outputPath) = 0;
     virtual bool generate_allfiles(const std::vector<std::shared_ptr<FileDesc>> files_desc,
-        const std::vector<std::string> &output_path);
+        const std::vector<std::string> &outputPath);
 protected:
     bool m_err;
 };

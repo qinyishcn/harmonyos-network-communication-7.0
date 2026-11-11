@@ -22,6 +22,8 @@
 #include "rcp/curl/curl_error_convertor.h"
 
 namespace OHOS::NetStackExt::Rcp {
+static constexpr size_t FETCH_ID_PART_COUNT = 2;
+
 uint64_t NapiManager::GetModuleId() const
 {
     return moduleId_;
@@ -197,7 +199,7 @@ napi_value NapiManager::GetRequestNapiById(const std::string &id)
     for (const auto &[fetchId, fetchContext] : fetchMap_) {
         auto s = CommonUtils::Split(fetchId, "#");
         // second is requestId
-        if (s.size() > 2 && s[1] == id) {
+        if (s.size() > FETCH_ID_PART_COUNT && s[1] == id) {
             auto requestNapi = NapiUtils::GetReference(env_, fetchContext->requestRef);
             return requestNapi;
         }
@@ -225,7 +227,7 @@ std::shared_ptr<NapiManager> NapiManager::GetInstance(napi_env env)
     if (instance) {
         return instance;
     }
-    instance = std::shared_ptr<NapiManager>(new NapiManager(env));
+    instance = std::make_shared<NapiManager>(env);
     return instance;
 }
 } // namespace OHOS::NetStackExt::Rcp

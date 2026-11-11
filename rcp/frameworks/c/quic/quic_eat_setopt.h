@@ -124,7 +124,7 @@ typedef struct Rcp_QuicConnHandleInner {
     Rcp_QuicConnHandleInner &operator=(Rcp_QuicConnHandleInner &&) = delete;
 } Rcp_QuicConnHandleInner;
 
-typedef std::shared_ptr<Rcp_QuicConnHandleInner> Rcp_QuicConnHandle;
+typedef std::shared_ptr<Rcp_QuicConnHandleInner> RcpQuicConnHandle;
 
 Rcp_QuicErrorCode SetStaticDnsRule(QuicConnectionContext *ctx, const void *optVal);
 Rcp_QuicErrorCode SetIpResolve(QuicConnectionContext *ctx, const void *optVal, uint32_t optLen);

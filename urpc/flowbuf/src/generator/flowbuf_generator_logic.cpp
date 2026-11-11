@@ -35,7 +35,7 @@ FlowbufGeneratorLogic::FlowbufGeneratorLogic()
 
 bool FlowbufGeneratorLogic::generate(const std::string &language_type, const std::string &generator_type,
                                      const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                                     const std::vector<std::string> &output_path)
+                                     const std::vector<std::string> &outputPath)
 {
     if (language_type.empty()) {
         std::cout<< " -t is required, Language type cannot be null." <<std::endl;
@@ -46,12 +46,12 @@ bool FlowbufGeneratorLogic::generate(const std::string &language_type, const std
         std::cout << "Error: generator type must be specified as urpc_l" << std::endl;
         return false;
     }
-    return generateCode(language_type, generator_type, filedescs, output_path);
+    return generateCode(language_type, generator_type, filedescs, outputPath);
 }
 
 bool FlowbufGeneratorLogic::generateCode(const std::string &language_type, const std::string &generator_type,
                                          const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                                         const std::vector<std::string> &output_path)
+                                         const std::vector<std::string> &outputPath)
 {
     std::string key = language_type + "_" + generator_type;
     if (m_generatorCreator.find(key) == m_generatorCreator.end()) {
@@ -61,7 +61,7 @@ bool FlowbufGeneratorLogic::generateCode(const std::string &language_type, const
     }
 
     FlowbufGenerator* generator = m_generatorCreator[key]();
-    bool succeed = generator->generate_allfiles(filedescs, output_path);
+    bool succeed = generator->generate_allfiles(filedescs, outputPath);
     if (!succeed) {
         std::cout << "Please check the warn or error information." << std::endl;
     }

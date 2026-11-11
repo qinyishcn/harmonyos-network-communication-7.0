@@ -20,7 +20,6 @@
 #include <stdatomic.h>
 #else
 #include <atomic>
-#define _Atomic(X) std::atomic<X>
 #endif
 #include <pthread.h>
 #include <stdbool.h>

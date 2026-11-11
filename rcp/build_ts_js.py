@@ -50,14 +50,14 @@ if __name__ == '__main__':
     print("BUILD_PATH: " + BUILD_PATH)
 
     # Look at this path, it is the path where the prebuilts located
-    NODE_PATH = BUILD_PATH + '/prebuilts/build-tools/common/nodejs/current/bin/node'
+    NODE_PATH = os.path.join(BUILD_PATH, 'prebuilts', 'build-tools', 'common', 'nodejs', 'current', 'bin', 'node')
     NODE_PATH = os.path.abspath(NODE_PATH)
     print("NODE_PATH: " + NODE_PATH)
     if not os.path.exists(NODE_PATH):
         raise Exception('error:NO such file or directory')
     # Look at this path, it is the path where the third_party located
 
-    TSC_PATH = BUILD_PATH + '/third_party/typescript/bin/tsc'
+    TSC_PATH = os.path.join(BUILD_PATH, 'third_party', 'typescript', 'bin', 'tsc')
     TSC_PATH = os.path.abspath(TSC_PATH)
     print("TSC_PATH: " + TSC_PATH)
     if not os.path.exists(TSC_PATH):

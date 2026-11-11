@@ -23,12 +23,12 @@
 #include "urpc_tool_func.h"
 #include "id_map.h"
 #ifdef OHOS_DEBUG
+#include <hilog/log.h>
 constexpr int32_t URPC_HILOG_DOMAINID = 0xD0015B0;
 constexpr size_t MODULE_NAME_LEN = 128;
 #ifdef __cplusplus
 extern "C" {
 #endif
-#include <hilog/log.h>
 int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int domain, const char *tag,
     const char *fmt, va_list ap);
 #ifdef __cplusplus

@@ -29,11 +29,11 @@ public:
     FlowbufGeneratorLogic();
     bool generate(const std::string &language_type, const std::string &generator_type,
                   const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                  const std::vector<std::string> &output_path);
+                  const std::vector<std::string> &outputPath);
 private:
     bool generateCode(const std::string &language_type, const std::string &generator_type,
                       const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                      const std::vector<std::string> &output_path);
+                      const std::vector<std::string> &outputPath);
 
     using GeneratorCreator = FlowbufGenerator* (*)();
     std::map<std::string, GeneratorCreator> m_generatorCreator;

@@ -32,10 +32,10 @@ void SetupReceiveStreamDataCallback(EAT_ApiEventHandler &eventHandler);
 void SetupEventHandlers(EAT_ApiEventHandler &eventHandler, void *conn);
 
 Rcp_QuicErrorCode GetEatResources(EAT_IoOps **ioOps, EAT_Worker **worker, QuicConnectionContext *ctx);
-Rcp_QuicErrorCode InitializeEatConnection(QuicConnectionContext *ctx, Rcp_QuicConnHandle *handle,
+Rcp_QuicErrorCode InitializeEatConnection(QuicConnectionContext *ctx, RcpQuicConnHandle *handle,
                                           const EAT_ApiEventHandler &eventHandler);
 
-EAT_ErrorCode VerifyCertificateWithCallback(QuicConnectionContext *ctx, Rcp_QuicConnHandle *handle,
+EAT_ErrorCode VerifyCertificateWithCallback(QuicConnectionContext *ctx, RcpQuicConnHandle *handle,
                                             const unsigned char **certs, size_t *certLens, uint32_t certChainCnt);
 EAT_ErrorCode VerifyCertificateWithCustomCert(QuicConnectionContext *ctx, const unsigned char **certs,
                                               size_t *certLens, uint32_t certChainCnt);

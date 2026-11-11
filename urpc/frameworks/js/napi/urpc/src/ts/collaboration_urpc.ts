@@ -76,7 +76,7 @@ export namespace urpc {
 
     interface NativeUrpc {
         hasPermission(): string;
-        registerConstructor(classConstructor: any, className: string): void;
+        registerConstructor(classConstructor: Function, className: string): void;
         stubCreate(config: UrpcInitConfiguration, funcList: string[]): Promise<UrpcStub>;
         call(stubId: number, funcName: string, request: object, returnValue: object, config?: CallingOption): UrpcPromise;
         destroy(stubId: number): void;
@@ -104,9 +104,9 @@ export namespace urpc {
                 throw permissionDeniedError;
             }
             let callingIds: number[];
-            if (typeof callingId != 'undefined') {
-                callingIds = typeof callingId == 'number' ? [callingId] : callingId;
-                if (callingIds.length == 0) {
+            if (typeof callingId !== 'undefined') {
+                callingIds = typeof callingId === 'number' ? [callingId] : callingId;
+                if (callingIds.length === 0) {
                     return;
                 }
             } else {
@@ -128,7 +128,7 @@ export namespace urpc {
         if (!nativeUrpc.hasPermission()) {
             throw permissionDeniedError;
         }
-        let funcs = typeof funcList == 'string' ? [funcList] : funcList;
+        let funcs = typeof funcList === 'string' ? [funcList] : funcList;
         return nativeUrpc.stubCreate(config, funcs);
     }
 

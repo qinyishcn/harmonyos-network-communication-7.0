@@ -128,25 +128,26 @@ static inline void NetStackStripFormatString(const std::string &prefix, std::str
     }
 }
 
+static inline void NetStackVPrintLog(const std::string &fmt, va_list args)
+{
+    char buf[NETSTACK_MAX_BUFFER_SIZE] = {0};
+    int ret = vsnprintf_s(buf, sizeof(buf), sizeof(buf) - 1, fmt.c_str(), args);
+    if (ret < 0) {
+        return;
+    }
+    printf("%s\r\n", buf);
+    fflush(stdout);
+}
+
 static inline void NetStackPrintLog(const char *fmt, ...)
 {
     std::string newFmt(fmt);
     NetStackStripFormatString("{public}", newFmt);
     NetStackStripFormatString("{private}", newFmt);
-
     va_list args;
     va_start(args, fmt);
-
-    char buf[NETSTACK_MAX_BUFFER_SIZE] = {0};
-    int ret = vsnprintf_s(buf, sizeof(buf), sizeof(buf) - 1, newFmt.c_str(), args);
-    if (ret < 0) {
-        va_end(args);
-        return;
-    }
+    NetStackVPrintLog(newFmt, args);
     va_end(args);
-
-    printf("%s\r\n", buf);
-    fflush(stdout);
 }
 
 #define NETSTACK_HILOG_PRINT(Level, fmt, ...) \

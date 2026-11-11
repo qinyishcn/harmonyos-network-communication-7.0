@@ -22,58 +22,60 @@ namespace cpp {
 
 using namespace std;
 
-void CppOneofProcessor::generate_field_offset()
+constexpr int INDENT_L1 = 4;
+
+void CppOneofProcessor::GenerateFieldOffset()
 {
-    uint32_t field_offset = FLOWBUF_LAYOUT_HEADER_SIZE + sizeof(uint32_t);
+    uint32_t fieldOffset = FLOWBUF_LAYOUT_HEADER_SIZE + sizeof(uint32_t);
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         IdlType field_type = field_desc->get_type();
-        uint32_t field_size = 0;
+        uint32_t fieldSize = 0;
 
         if (field_desc->get_array_size() > 0) {
-            field_size = field_desc->get_array_size() * generate_cpptype_size(field_type);
+            fieldSize = field_desc->get_array_size() * generate_cpptype_size(field_type);
         } else if (is_scalar_type(field_type) || field_type == IDL_TYPE_ENUM || field_type == IDL_TYPE_RAWDATA) {
-            field_size = generate_cpptype_size(field_type);
+            fieldSize = generate_cpptype_size(field_type);
         } else {
-            field_size = OBJECT_OFFSET;
+            fieldSize = OBJECT_OFFSET;
         }
-        field_desc->set_field_size(to_string(field_size));
-        field_desc->set_field_offset(to_string(field_offset));
+        field_desc->set_field_size(to_string(fieldSize));
+        field_desc->set_field_offset(to_string(fieldOffset));
     }
 }
 
-void CppOneofProcessor::generate_self_definition()
+void CppOneofProcessor::GenerateSelfDefinition()
 {
-    m_head_string += "    struct " + m_object_name + "This {\n";
-    m_head_string += "        uint32_t _size;\n        handle _self;\n";
-    m_head_string += "        uint32_t oneof_control;\n";
+    m_headString += "    struct " + m_object_name + "This {\n";
+    m_headString += "        uint32_t _size;\n        handle _self;\n";
+    m_headString += "        uint32_t oneof_control;\n";
 
     /* member defined as union */
-    m_head_string += "        union {\n";
+    m_headString += "        union {\n";
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); i++) {
         auto field_desc = m_object_desc->lookup_field(i);
         IdlType field_type = field_desc->get_type();
-        string field_name = get_lower_fieldname(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
 
         if (field_desc->get_array_size() > 0) {
-            m_head_string += "            " + generate_cpptype_string(field_type) +
-                             " m_" + field_name + "[" + to_string(field_desc->get_array_size()) + "];\n";
+            m_headString += "            " + generate_cpptype_string(field_type) +
+                             " m_" + fieldName + "[" + to_string(field_desc->get_array_size()) + "];\n";
         } else if (is_scalar_type(field_type)) {
-            m_head_string += "            " + generate_cpptype_string(field_type) +
-                             " m_" + field_name + ";\n";
+            m_headString += "            " + generate_cpptype_string(field_type) +
+                             " m_" + fieldName + ";\n";
         } else if (field_type == IDL_TYPE_ENUM) {
-            m_head_string += "            " + CppCommon::get_variable_type(field_desc) +
-                             " m_" + field_name + ";\n";
+            m_headString += "            " + CppCommon::get_variable_type(field_desc) +
+                             " m_" + fieldName + ";\n";
         } else if (field_type == IDL_TYPE_RAWDATA) {
-            m_head_string += "            RawData m_" + field_name + ";\n";
+            m_headString += "            RawData m_" + fieldName + ";\n";
         } else {
-            m_head_string += "            handle m_" + field_name + ";\n";
+            m_headString += "            handle m_" + fieldName + ";\n";
         }
     }
-    m_head_string += "        }u;\n";
-    m_head_string += "    } __attribute__((packed)) m_this;\n\n";
-    generate_check_field_function();
-    m_head_string += R"(
+    m_headString += "        }u;\n";
+    m_headString += "    } __attribute__((packed)) m_this;\n\n";
+    GenerateCheckFieldFunction();
+    m_headString += R"(
     void set_oneof_control_flag(uint32_t flag) {
         m_this.oneof_control = flag;
     }
@@ -81,67 +83,67 @@ void CppOneofProcessor::generate_self_definition()
 )";
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); i++) {
         auto field_desc = m_object_desc->lookup_field(i);
-        string field_name = get_lower_fieldname(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
 
-        m_head_string += "    void set_has_" + field_name + "() {\n" +
-                         "        set_oneof_control_flag(k" + m_object_name + "_" + field_name + ");\n" +
+        m_headString += "    void set_has_" + fieldName + "() {\n" +
+                         "        set_oneof_control_flag(k" + m_object_name + "_" + fieldName + ");\n" +
                          "    }\n\n";
     }
 
-    m_head_string += "};\n\n";
+    m_headString += "};\n\n";
 }
 
-void CppOneofProcessor::generate_oneof_field_enum_definition()
+void CppOneofProcessor::GenerateOneofFieldEnumDefinition()
 {
-    m_head_string += "    /* oneof control region start */\n";
-    m_head_string += "    enum k_" + m_object_name + "Case {\n";
+    m_headString += "    /* oneof control region start */\n";
+    m_headString += "    enum k_" + m_object_name + "Case {\n";
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); i++) {
         auto field_desc = m_object_desc->lookup_field(i);
-        string field_name = get_lower_fieldname(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
 
-        m_head_string += "         k" + m_object_name + "_" + field_name + " = " + to_string(i + 1) + ",\n";
+        m_headString += "         k" + m_object_name + "_" + fieldName + " = " + to_string(i + 1) + ",\n";
     }
-    m_head_string += "         k" + m_object_name + "_NOT_SET = 0\n";
-    m_head_string += "    };\n";
+    m_headString += "         k" + m_object_name + "_NOT_SET = 0\n";
+    m_headString += "    };\n";
 }
 
-void CppOneofProcessor::generate_oneof_field_control_func()
+void CppOneofProcessor::GenerateOneofFieldControlFunc()
 {
     string dst = "&m_this.u";
     string len = "sizeof(m_this.u)";
 
-    m_head_string += "    uint32_t oneof_control_flag() const;\n";
-    m_impl_string += "uint32_t " + m_object_name + "::oneof_control_flag() const\n" +
+    m_headString += "    uint32_t oneof_control_flag() const;\n";
+    m_implString += "uint32_t " + m_object_name + "::oneof_control_flag() const\n" +
                      "{\n" +
                      "    return m_this.oneof_control;\n" +
                      "}\n\n";
 
-    m_head_string += "    void clear_" + m_object_name + "();\n";
-    m_impl_string += "void " + m_object_name + "::clear_" + m_object_name + "()\n" +
+    m_headString += "    void clear_" + m_object_name + "();\n";
+    m_implString += "void " + m_object_name + "::clear_" + m_object_name + "()\n" +
                      "{\n" +
-                     CppCommon::generate_memset_code(4, dst, len, "0", len, "") +
+                     CppCommon::GenerateMemsetCode(INDENT_L1, dst, len, "0", len, "") +
                      "    m_this.oneof_control = 0;\n"
                      "}\n\n";
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); i++) {
         auto field_desc = m_object_desc->lookup_field(i);
-        string field_name = get_lower_fieldname(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
 
-        m_head_string += "    bool has_" + field_name + "() const;\n";
-        m_impl_string += "bool " + m_object_name + "::has_" + field_name + "() const\n" +
+        m_headString += "    bool has_" + fieldName + "() const;\n";
+        m_implString += "bool " + m_object_name + "::has_" + fieldName + "() const\n" +
                          "{\n" +
-                         "    return oneof_control_flag() == k" + m_object_name + "_" + field_name + ";\n" +
+                         "    return oneof_control_flag() == k" + m_object_name + "_" + fieldName + ";\n" +
                          "}\n";
     }
 
-    m_head_string += "    /* oneof control region end */\n\n";
+    m_headString += "    /* oneof control region end */\n\n";
 }
 
-void CppOneofProcessor::generate_field_function()
+void CppOneofProcessor::GenerateFieldFunction()
 {
-    generate_oneof_field_enum_definition();
-    generate_oneof_field_control_func();
+    GenerateOneofFieldEnumDefinition();
+    GenerateOneofFieldControlFunc();
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); i++) {
         auto field_desc = m_object_desc->lookup_field(i);
@@ -152,57 +154,57 @@ void CppOneofProcessor::generate_field_function()
         }
     }
 
-    generate_helper_code();
+    GenerateHelperCode();
 }
 
-void CppOneofProcessor::generate_rawdata_serialize()
+void CppOneofProcessor::GenerateRawdataSerialize()
 {
-    m_head_string += "    bool serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset);\n";
-    m_impl_string += "bool " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) +
+    m_headString += "    bool serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset);\n";
+    m_implString += "bool " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) +
         "::serialize_raw(struct FlowbufSglDynamic *sgl, uint32_t &index, uint32_t &offset)\n{\n";
 
     for (uint32_t i = 0; i < m_object_desc->field_count(); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         auto type = field_desc->get_type();
-        string field_name = get_lower_fieldname(field_desc);
-        string variable_type = CppCommon::get_variable_type(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
+        string variableType = CppCommon::get_variable_type(field_desc);
 
         if (type == IDL_TYPE_RAWDATA) {
-            m_impl_string += "    if (has_" + field_name +"() && m_this.u.m_" + field_name + ".len > 0 && " +
-                "!serialize_rawdata(*sgl, index++, m_this.u.m_" + field_name + ", offset)) {\n" +
+            m_implString += "    if (has_" + fieldName +"() && m_this.u.m_" + fieldName + ".len > 0 && " +
+                "!serialize_rawdata(*sgl, index++, m_this.u.m_" + fieldName + ", offset)) {\n" +
                 "        return false;\n" +
                 "    }\n";
         } else if (type == IDL_TYPE_MESSAGE) {
             std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
                 field_desc->get_defined_filename(), field_desc->get_definedname());
             if (msg_desc != nullptr && msg_desc->has_raw()) {
-                m_impl_string += "    if (has_" + field_name + "() && " +
-                    "!this->calc_addr<" + variable_type + " *>(this->m_this.u.m_" + field_name +
+                m_implString += "    if (has_" + fieldName + "() && " +
+                    "!this->calc_addr<" + variableType + " *>(this->m_this.u.m_" + fieldName +
                     ")->serialize_raw(sgl, index, offset)) {\n" +
                     "        return false;\n" +
                     "    }\n";
             }
         }
     }
-    m_impl_string += "    return true;\n}\n\n";
+    m_implString += "    return true;\n}\n\n";
 }
 
-void CppOneofProcessor::generate_rawdata_deserialize()
+void CppOneofProcessor::GenerateRawdataDeserialize()
 {
-    m_head_string +=
+    m_headString +=
         "    bool deserialize_raw(FlowbufSglDynamic const& sgl, uint32_t& index, uint64_t& used_sge_size);\n\n";
 
-    m_impl_string += "bool " + CppCommon::get_real_full_name(m_object_desc->get_fullname()) +
+    m_implString += "bool " + CppCommon::GetRealFullName(m_object_desc->get_fullname()) +
     "::deserialize_raw(FlowbufSglDynamic const& sgl, uint32_t& index, uint64_t& used_sge_size)\n{\n";
 
     for (uint32_t i = 0; i < m_object_desc->field_count(); ++i) {
         auto field_desc = m_object_desc->lookup_field(i);
         auto type = field_desc->get_type();
-        string field_name = get_lower_fieldname(field_desc);
-        string variable_type = CppCommon::get_variable_type(field_desc);
+        string fieldName = get_lower_fieldname(field_desc);
+        string variableType = CppCommon::get_variable_type(field_desc);
 
         if (type == IDL_TYPE_RAWDATA) {
-            m_impl_string += "    if (has_" + field_name +"() && this->m_this.u.m_" + field_name+ ".len > 0) {\n" +
+            m_implString += "    if (has_" + fieldName +"() && this->m_this.u.m_" + fieldName+ ".len > 0) {\n" +
                 "        if (used_sge_size == sgl.sge[index].length) {\n" +
                 "            ++index;\n" +
                 "            used_sge_size = 0;\n" +
@@ -211,7 +213,7 @@ void CppOneofProcessor::generate_rawdata_deserialize()
                 "            }\n" +
                 "        }\n" +
                 "        if (!deserialize_single_raw(sgl, index, this->m_this.u.m_" +
-                field_name +", used_sge_size)) {\n" +
+                fieldName +", used_sge_size)) {\n" +
                 "            return false;\n" +
                 "        }\n" +
                 "        return true;\n" +
@@ -220,42 +222,42 @@ void CppOneofProcessor::generate_rawdata_deserialize()
             std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
                 field_desc->get_defined_filename(), field_desc->get_definedname());
             if (msg_desc->has_raw()) {
-                m_impl_string += "    if (has_" + field_name +"() && !this->calc_addr<" + variable_type +
-                    " *>(this->m_this.u.m_" + field_name + ")->deserialize_raw(sgl, index, used_sge_size)) {\n" +
+                m_implString += "    if (has_" + fieldName +"() && !this->calc_addr<" + variableType +
+                    " *>(this->m_this.u.m_" + fieldName + ")->deserialize_raw(sgl, index, used_sge_size)) {\n" +
                     "        return false;\n" + "    }\n";
             }
         }
     }
 
-    m_impl_string += "    return true;\n}\n\n";
+    m_implString += "    return true;\n}\n\n";
 }
 
-string CppOneofProcessor::generate_oneof_setting_template(const string& field_name) const
+string CppOneofProcessor::GenerateOneofSettingTemplate(const string& fieldName) const
 {
-    return "    if (!has_" + field_name + "()) {\n" +
+    return "    if (!has_" + fieldName + "()) {\n" +
            "        clear_" + m_object_name + "();\n" +
-           "        set_has_" + field_name + "();\n" +
+           "        set_has_" + fieldName + "();\n" +
            "    }\n";
 }
 
 string CppOneofProcessor::generate_oneof_getting_template(const std::shared_ptr<const FieldDesc>& field_desc,
-    const string& field_name, const string& ret_str) const
+    const string& fieldName, const string& retStr) const
 {
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
 
     return string() + "    uint32_t buffer_size = flowbuffer_size();\n" +
-           "    if (!has_" + field_name + "() || is_field_overflow(" + field_offset +
-           ", " + field_size + ", buffer_size)) {\n" +
-           "        return " + ret_str + ";\n" +
+           "    if (!has_" + fieldName + "() || is_field_overflow(" + fieldOffset +
+           ", " + fieldSize + ", buffer_size)) {\n" +
+           "        return " + retStr + ";\n" +
            "    }\n";
 }
 
-void CppOneofProcessor::generate_static_function()
+void CppOneofProcessor::GenerateStaticFunction()
 {
-    m_head_string += "class " + m_object_name + " {\npublic:\n";
-    m_head_string += "    static " + m_object_name + " *create(Flowbuffer *fb);\n";
-    m_impl_string += m_object_name + " *" + m_object_name + "::create(Flowbuffer *fb)\n" +
+    m_headString += "class " + m_object_name + " {\npublic:\n";
+    m_headString += "    static " + m_object_name + " *create(Flowbuffer *fb);\n";
+    m_implString += m_object_name + " *" + m_object_name + "::create(Flowbuffer *fb)\n" +
                      "{\n" +
                      "    struct " + m_object_name + "This *rst = (struct " + m_object_name + "This"
                      " *)fb->fb_alloc(sizeof(m_this));\n" +
@@ -268,14 +270,14 @@ void CppOneofProcessor::generate_static_function()
                      "}\n\n";
 }
 
-void CppOneofProcessor::generate_raw_release_function()
+void CppOneofProcessor::GenerateRawReleaseFunction()
 {
     if (!m_object_desc->has_raw()) {
         return;
     }
 
-    m_head_string += "    void check_and_release_raw(uint64_t& freed_addr);\n";
-    m_impl_string += "void " + m_object_name + "::check_and_release_raw(uint64_t& freed_addr)\n" +
+    m_headString += "    void check_and_release_raw(uint64_t& freed_addr);\n";
+    m_implString += "void " + m_object_name + "::check_and_release_raw(uint64_t& freed_addr)\n" +
         "{\n";
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_object_desc->field_count()); ++i) {
@@ -283,153 +285,153 @@ void CppOneofProcessor::generate_raw_release_function()
         generate_single_raw_release_function(field_desc);
     }
 
-    m_impl_string += "}\n";
+    m_implString += "}\n";
 }
 
 void CppOneofProcessor::generate_single_raw_release_function(const std::shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     auto type = field_desc->get_type();
     if (type == IDL_TYPE_RAWDATA) {
-        m_impl_string += "    auto _" + field_name + " = " + field_name + "();\n" +
-            "    release_raw(_" + field_name + ", freed_addr);\n";
+        m_implString += "    auto _" + fieldName + " = " + fieldName + "();\n" +
+            "    release_raw(_" + fieldName + ", freed_addr);\n";
     } else if (type == IDL_TYPE_MESSAGE) {
         std::shared_ptr<MessageDesc> msg_desc = m_file->lookup_message(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (msg_desc->has_raw()) {
-            generate_single_nested_raw_release(field_name);
+            GenerateSingleNestedRawRelease(fieldName);
         }
     } else if (type == IDL_TYPE_UNION) {
         std::shared_ptr<OneofDesc> oneof_desc = m_file->lookup_oneof(field_desc->is_import(),
             field_desc->get_defined_filename(), field_desc->get_definedname());
         if (oneof_desc->has_raw()) {
-            generate_single_nested_raw_release(field_name);
+            GenerateSingleNestedRawRelease(fieldName);
         }
     }
 }
 
 void CppOneofProcessor::generate_scalar_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     IdlType field_type = field_desc->get_type();
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "(" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "(" +
                      generate_cpptype_string(field_type) + " value);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(" +
                      generate_cpptype_string(field_type) + " value)\n" +
                      "{\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = value;\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_string_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "_from_msg(const char *value);\n";
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "_handle(const handle value);\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "_from_msg(const char *value);\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "_handle(const handle value);\n";
 
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "_from_msg(const char *value)\n" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "_from_msg(const char *value)\n" +
                      "{\n" +
                      "    if (value == nullptr) {\n" +
                      "        return true;\n" +
                      "    }\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = ((uint8_t *)value - get_base_addr() - OBJECT_OFFSET);\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = ((uint8_t *)value - get_base_addr() - OBJECT_OFFSET);\n" +
                      "    return true;\n" +
                      "}\n\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "_handle(const handle value)\n" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "_handle(const handle value)\n" +
                      "{\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = value;\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_bytes_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "_from_msg(const uint8_t *content);\n";
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "_handle(const handle value);\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "_from_msg(const uint8_t *content);\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "_handle(const handle value);\n";
 
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "_from_msg(const uint8_t *content)\n" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "_from_msg(const uint8_t *content)\n" +
                      "{\n" +
                      "    if (content == nullptr) {\n" +
                      "        return true;\n" +
                      "    }\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = (content - get_base_addr() - OBJECT_OFFSET);\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = (content - get_base_addr() - OBJECT_OFFSET);\n" +
                      "    return true;\n" +
                      "}\n\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "_handle (const handle value)\n" +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "_handle (const handle value)\n" +
                      "{\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = value;\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_enum_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "(" + variable_type + " value);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(" + variable_type + " value)\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "(" + variableType + " value);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(" + variableType + " value)\n" +
                      "{\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = value;\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_array_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string array_size = to_string(field_desc->get_array_size());
+    string fieldName = get_lower_fieldname(field_desc);
+    string arraySize = to_string(field_desc->get_array_size());
     IdlType field_type = field_desc->get_type();
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "(uint32_t idx, " +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "(uint32_t idx, " +
                      generate_cpptype_string(field_type) + " value);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(uint32_t idx, " +
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(uint32_t idx, " +
                      generate_cpptype_string(field_type) + " value)" +
                      "{\n" +
-                     "    if (idx >= " + array_size + ") {\n" +
+                     "    if (idx >= " + arraySize + ") {\n" +
                      "        return false;\n" +
                      "    }\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + "[idx] = value;\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + "[idx] = value;\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_nested_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "bool set_" + field_name + "(const " + variable_type +
-                     " *" + field_name + ");\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(const " +
-                     variable_type + " *" + field_name + ")\n" +
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "bool set_" + fieldName + "(const " + variableType +
+                     " *" + fieldName + ");\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(const " +
+                     variableType + " *" + fieldName + ")\n" +
                      "{\n" +
-                     "    if (" + field_name + " == nullptr) {\n" +
-                     "        m_this.u.m_" + field_name + " = 0;\n" +
+                     "    if (" + fieldName + " == nullptr) {\n" +
+                     "        m_this.u.m_" + fieldName + " = 0;\n" +
                      "        return true;\n" +
                      "    }\n" +
-                     generate_oneof_setting_template(field_name) +
-                     "    m_this.u.m_" + field_name + " = " + field_name + "->get_self();\n" +
+                     GenerateOneofSettingTemplate(fieldName) +
+                     "    m_this.u.m_" + fieldName + " = " + fieldName + "->get_self();\n" +
                      "    return true;\n" +
                      "}\n\n";
 }
@@ -441,14 +443,14 @@ void CppOneofProcessor::generate_oneof_set_code(const shared_ptr<const FieldDesc
 
 void CppOneofProcessor::generate_rawdata_set_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-        "bool set_" + field_name + "(const Raw &_raw);\n";
-    m_impl_string += "bool " + m_object_name + "::set_" + field_name + "(const Raw &_raw)\n"
+    m_headString += generate_deprecated_attribute(field_desc) +
+        "bool set_" + fieldName + "(const Raw &_raw);\n";
+    m_implString += "bool " + m_object_name + "::set_" + fieldName + "(const Raw &_raw)\n"
         "{\n" +
-        generate_oneof_setting_template(field_name) +
-        "    RawData *_rawdata = &m_this.u.m_" + field_name + ";\n" +
+        GenerateOneofSettingTemplate(fieldName) +
+        "    RawData *_rawdata = &m_this.u.m_" + fieldName + ";\n" +
         "    if (_raw.ptr == 0 || _raw.len == 0) {\n" +
         "        _rawdata->len = 0;\n" +
         "        _rawdata->ptr = 0;\n" +
@@ -465,151 +467,151 @@ void CppOneofProcessor::generate_rawdata_set_code(const shared_ptr<const FieldDe
 
 void CppOneofProcessor::generate_scalar_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     IdlType field_type = field_desc->get_type();
 
-    m_head_string += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_type) +
-                     " " + field_name + "() const;\n";
-    m_impl_string += generate_cpptype_string(field_type) +
-        " " + m_object_name + "::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_type) +
+                     " " + fieldName + "() const;\n";
+    m_implString += generate_cpptype_string(field_type) +
+        " " + m_object_name + "::" + fieldName + "() const\n" +
         "{\n" +
-        generate_oneof_getting_template(field_desc, field_name, "0") +
-        "    return m_this.u.m_" + field_name + ";\n" +
+        generate_oneof_getting_template(field_desc, fieldName, "0") +
+        "    return m_this.u.m_" + fieldName + ";\n" +
         "}\n" +
         "\n";
 }
 
 void CppOneofProcessor::generate_string_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "std::string " + field_name + "() const;\n";
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "const char *chars_" + field_name + "() const;\n";
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "handle " + field_name + "_handle() const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "std::string " + fieldName + "() const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "const char *chars_" + fieldName + "() const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "handle " + fieldName + "_handle() const;\n";
 
-    m_impl_string += "std::string " + m_object_name + "::" + field_name + "() const\n" +
+    m_implString += "std::string " + m_object_name + "::" + fieldName + "() const\n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, "std::string(\"\")") +
-                     "    if (m_this.u.m_" + field_name +" == 0 || is_handle_overflow(m_this.u.m_" + field_name +
+                     generate_oneof_getting_template(field_desc, fieldName, "std::string(\"\")") +
+                     "    if (m_this.u.m_" + fieldName +" == 0 || is_handle_overflow(m_this.u.m_" + fieldName +
                      ", OBJECT_OFFSET, buffer_size) || " + "is_string_overflow(m_this.u.m_" +
-                     field_name +", buffer_size)) {\n" +
+                     fieldName +", buffer_size)) {\n" +
                      "        return \"\";\n" +
                      "    }\n" +
                      "    uint8_t *str_addr = (uint8_t *)(get_base_addr() + this->m_this.u.m_" +
-                     field_name + " + OBJECT_OFFSET);\n" +
+                     fieldName + " + OBJECT_OFFSET);\n" +
                      "    uint32_t str_size = *(uint32_t *)(str_addr - OBJECT_OFFSET);\n" +
                      "    return std::string((char *)str_addr, str_size - 1);\n" +
                      "}\n\n";
-    m_impl_string += "const char *" + m_object_name + "::chars_" + field_name + "() const\n" +
+    m_implString += "const char *" + m_object_name + "::chars_" + fieldName + "() const\n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, "nullptr") +
-                     "    if (m_this.u.m_" + field_name +" == 0 || is_handle_overflow(m_this.u.m_" + field_name +
+                     generate_oneof_getting_template(field_desc, fieldName, "nullptr") +
+                     "    if (m_this.u.m_" + fieldName +" == 0 || is_handle_overflow(m_this.u.m_" + fieldName +
                      ", OBJECT_OFFSET, buffer_size) || " + "is_string_overflow(m_this.u.m_" +
-                     field_name +", buffer_size)) {\n" +
+                     fieldName +", buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
                      "    uint8_t *str_addr = (uint8_t *)(get_base_addr() + this->m_this.u.m_" +
-                     field_name + " + OBJECT_OFFSET);\n" +
+                     fieldName + " + OBJECT_OFFSET);\n" +
                      "    return (char *)str_addr;\n" +
                      "}\n\n";
-    m_impl_string += "handle " + m_object_name + "::" + field_name + "_handle() const\n" +
+    m_implString += "handle " + m_object_name + "::" + fieldName + "_handle() const\n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, "0") +
-                     "    return this->m_this.u.m_" + field_name + ";\n" +
+                     generate_oneof_getting_template(field_desc, fieldName, "0") +
+                     "    return this->m_this.u.m_" + fieldName + ";\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_bytes_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_offset = field_desc->get_field_offset();
-    string field_size = field_desc->get_field_size();
-    string field_handle = "m_this.u.m_" + field_name;
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldOffset = field_desc->get_field_offset();
+    string fieldSize = field_desc->get_field_size();
+    string fieldHandle = "m_this.u.m_" + fieldName;
 
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "void " + field_name + "(uint8_t *&content, uint32_t &length) const;\n";
-    m_head_string += generate_deprecated_attribute(field_desc) +
-                     "handle " + field_name + "_handle() const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "void " + fieldName + "(uint8_t *&content, uint32_t &length) const;\n";
+    m_headString += generate_deprecated_attribute(field_desc) +
+                     "handle " + fieldName + "_handle() const;\n";
 
-    m_impl_string += "void " + m_object_name + "::" + field_name + "(uint8_t *&content, uint32_t &length) const\n" +
+    m_implString += "void " + m_object_name + "::" + fieldName + "(uint8_t *&content, uint32_t &length) const\n" +
                      "{\n" +
-                     "    if (!has_" + field_name + "()) {\n" +
+                     "    if (!has_" + fieldName + "()) {\n" +
                      "        length = 0;\n" +
                      "        content = nullptr;\n" +
                      "        return;\n" +
                      "    }\n" +
                      "    uint32_t buffer_size = this->flowbuffer_size();\n" +
-                     "    if (is_field_overflow(" + field_offset + ", "+ field_size + ", buffer_size) || " +
-                     field_handle +" == 0 ||\n" +
-                     "        is_handle_overflow(" + field_handle +", OBJECT_OFFSET, buffer_size) ||\n" +
-                     "        is_string_overflow(" + field_handle +", buffer_size)) {\n" +
+                     "    if (is_field_overflow(" + fieldOffset + ", "+ fieldSize + ", buffer_size) || " +
+                     fieldHandle +" == 0 ||\n" +
+                     "        is_handle_overflow(" + fieldHandle +", OBJECT_OFFSET, buffer_size) ||\n" +
+                     "        is_string_overflow(" + fieldHandle +", buffer_size)) {\n" +
                      "        content = nullptr;\n" +
                      "        length = 0;\n"
                      "        return;\n" +
                      "    }\n" +
-                     "    uint8_t *content_addr = m_this.u.m_" + field_name + " + get_base_addr();\n"
+                     "    uint8_t *content_addr = m_this.u.m_" + fieldName + " + get_base_addr();\n"
                      "    length = *(uint32_t *)(content_addr);\n" +
                      "    content = (uint8_t *)(content_addr + OBJECT_OFFSET);\n" +
                      "}\n\n";
-    m_impl_string += "handle " + m_object_name + "::" + field_name + "_handle() const \n" +
+    m_implString += "handle " + m_object_name + "::" + fieldName + "_handle() const \n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, "0") +
-                     "    return this->m_this.u.m_" + field_name + ";\n" +
+                     generate_oneof_getting_template(field_desc, fieldName, "0") +
+                     "    return this->m_this.u.m_" + fieldName + ";\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_enum_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + variable_type + " " + field_name + "() const;\n";
-    m_impl_string += variable_type + " " + m_object_name + "::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + variableType + " " + fieldName + "() const;\n";
+    m_implString += variableType + " " + m_object_name + "::" + fieldName + "() const\n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, variable_type + "_MIN") +
-                     "    return m_this.u.m_" + field_name + ";\n" +
+                     generate_oneof_getting_template(field_desc, fieldName, variableType + "_MIN") +
+                     "    return m_this.u.m_" + fieldName + ";\n" +
                      "}\n\n";
 }
 
 void CppOneofProcessor::generate_array_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
     IdlType field_type = field_desc->get_type();
-    string array_size = to_string(field_desc->get_array_size());
+    string arraySize = to_string(field_desc->get_array_size());
 
-    m_head_string += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_type) +
-                     " " + field_name + "(uint32_t idx) const;\n";
-    m_impl_string += generate_cpptype_string(field_type) +
-        " " + m_object_name + "::" + field_name + "(uint32_t idx) const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + generate_cpptype_string(field_type) +
+                     " " + fieldName + "(uint32_t idx) const;\n";
+    m_implString += generate_cpptype_string(field_type) +
+        " " + m_object_name + "::" + fieldName + "(uint32_t idx) const\n" +
         "{\n" +
-        generate_oneof_getting_template(field_desc, field_name, "0") +
-        "    if (idx >= " + array_size + ") {\n" +
+        generate_oneof_getting_template(field_desc, fieldName, "0") +
+        "    if (idx >= " + arraySize + ") {\n" +
         "        return 0;\n" +
         "    }\n" +
-        "    return m_this.u.m_" + field_name + "[idx];\n" +
+        "    return m_this.u.m_" + fieldName + "[idx];\n" +
         "}\n" +
         "\n";
 }
 
 void CppOneofProcessor::generate_nested_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
-    string field_handle = "m_this.u.m_" + field_name;
-    string variable_type = CppCommon::get_variable_type(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
+    string fieldHandle = "m_this.u.m_" + fieldName;
+    string variableType = CppCommon::get_variable_type(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + variable_type + " *" + field_name + "() const;\n";
-    m_impl_string += variable_type + " *" + m_object_name + "::" + field_name + "() const\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + variableType + " *" + fieldName + "() const;\n";
+    m_implString += variableType + " *" + m_object_name + "::" + fieldName + "() const\n" +
                      "{\n" +
-                     generate_oneof_getting_template(field_desc, field_name, "nullptr") +
-                     "    if (" + field_handle + " == 0 || " +
-                     "is_handle_overflow(" + field_handle +", FLOWBUF_LAYOUT_HEADER_SIZE, buffer_size) || " +
-                     "is_message_invalid(" + field_handle +", buffer_size)) {\n" +
+                     generate_oneof_getting_template(field_desc, fieldName, "nullptr") +
+                     "    if (" + fieldHandle + " == 0 || " +
+                     "is_handle_overflow(" + fieldHandle +", FLOWBUF_LAYOUT_HEADER_SIZE, buffer_size) || " +
+                     "is_message_invalid(" + fieldHandle +", buffer_size)) {\n" +
                      "        return nullptr;\n" +
                      "    }\n" +
-                     "    return calc_addr<" + variable_type + "*>(" + field_handle + ");\n" +
+                     "    return calc_addr<" + variableType + "*>(" + fieldHandle + ");\n" +
                      "}\n\n";
 }
 
@@ -620,17 +622,17 @@ void CppOneofProcessor::generate_oneof_get_code(const shared_ptr<const FieldDesc
 
 void CppOneofProcessor::generate_rawdata_get_code(const shared_ptr<const FieldDesc>& field_desc)
 {
-    string field_name = get_lower_fieldname(field_desc);
+    string fieldName = get_lower_fieldname(field_desc);
 
-    m_head_string += generate_deprecated_attribute(field_desc) + "Raw " + field_name + "();\n";
-    m_impl_string += "Raw " + m_object_name + "::" + field_name + "()\n" +
+    m_headString += generate_deprecated_attribute(field_desc) + "Raw " + fieldName + "();\n";
+    m_implString += "Raw " + m_object_name + "::" + fieldName + "()\n" +
         "{\n" +
         "    Raw _raw;\n" +
-        "    if (!has_" + field_name + "()) {\n" +
+        "    if (!has_" + fieldName + "()) {\n" +
         "        static Raw zero_raw;\n"
         "        return zero_raw;\n" +
         "    }\n" +
-        "    RawData *_rawdata = &m_this.u.m_" + field_name + ";\n" +
+        "    RawData *_rawdata = &m_this.u.m_" + fieldName + ";\n" +
         "    if (_rawdata->ptr == 0 || _rawdata->is_serialized == 0) {\n" +
         "        _raw.ptr = _rawdata->ptr;\n" +
         "    } else {\n" +

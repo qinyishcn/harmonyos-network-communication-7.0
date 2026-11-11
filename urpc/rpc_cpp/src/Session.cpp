@@ -697,7 +697,7 @@ int32_t Session::GetLastSessionId()
     return ret;
 }
 
-bool checkReportType(uint8_t reportType)
+bool CheckReportType(uint8_t reportType)
 {
     return !(reportType == REPORT_TYPE_CONNECTED || reportType == REPORT_TYPE_DISCONNECTED);
 }
@@ -707,7 +707,7 @@ void Session::UrpcNotifyNetstatInfo(UrpcNetStat *netStat, void *arg)
     Session *session = (Session *)arg;
     std::lock_guard<std::mutex> lck(session->m_netStatListMutex);
     if (!session->m_netStatList.empty() && GetDurationInMs(session->m_lastNetStatTime) < REPORTING_INTERVAL &&
-        checkReportType(netStat->reportType)) {
+        CheckReportType(netStat->reportType)) {
         return;
     }
     session->m_lastNetStatTime = steady_clock::now();

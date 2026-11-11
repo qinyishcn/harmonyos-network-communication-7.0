@@ -20,6 +20,8 @@
 #include "quic_log.h"
 #include "network_security_config.h"
 
+static constexpr uint32_t MAX_CERT_CHAIN_COUNT = 8;
+
 void FreeConvertedCertificateChain(const unsigned char **certs, size_t *certLens)
 {
     free(certs);
@@ -34,6 +36,10 @@ bool ConvertCertificateChain(const CertificateChain *certChain, uint32_t certCha
 
     if (certChainCnt == 0) {
         return true;
+    }
+    if (certChainCnt > MAX_CERT_CHAIN_COUNT) {
+        QUIC_LOGE("ConvertCertificateChain: certificate chain count exceeds limit");
+        return false;
     }
 
     *certs = static_cast<const unsigned char **>(malloc(sizeof(unsigned char *) * certChainCnt));

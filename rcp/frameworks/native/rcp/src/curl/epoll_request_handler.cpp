@@ -97,10 +97,10 @@ void EpollRequestHandler::SendIoTask()
     if (!initFlag_->load()) {
         CommonUtils::SafeAsyncTaskHolder::GetInstance().RunInNewThread(
             [&stop, &incomingQueue, connectionConfig = connectionConfig_,
-             waitTimeoutMs = waitTimeoutMs_,  &initFlag, &notifyFlag,
+             waitTimeoutMs = waitTimeoutMs_, &initFlag, &notifyFlag,
              isDefaultSession = isDefaultSession_.load()]() -> void {
             WorkingThreadBody(stop, incomingQueue, connectionConfig, waitTimeoutMs, initFlag,
-                                  notifyFlag, isDefaultSession);
+                notifyFlag, isDefaultSession);
             }, "OS_NET_RcpWork");
         notifyFlag.wait(false, std::memory_order_acquire);
     }

@@ -76,10 +76,9 @@ public:
 
     explicit HiTraceChain(std::string &&eventName) : eventName_(eventName)
     {
-        // Get the HiTraceId of the current thread
-        const HiviewDFX::HiTraceId currentId = HiviewDFX::HiTraceChain::GetId();
-
+        // Get the HiTraceId of the current thread.
         // The current ID is valid, indicating that the ID was created upstream.
+        const HiviewDFX::HiTraceId currentId = HiviewDFX::HiTraceChain::GetId();
         if (currentId.IsValid()) {
             RCP_LOGD("Currently, there is an existing valid ID, name:%{public}s", eventName_.c_str());
         } else {

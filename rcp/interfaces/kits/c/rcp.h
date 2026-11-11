@@ -34,8 +34,8 @@
  * @syscap SystemCapability.Collaboration.RemoteCommunication
  * @since 5.0.0(12)
  */
-#ifndef NDK_INCLUDE_RCP_H
-#define NDK_INCLUDE_RCP_H
+#ifndef RCP_INCLUDE_RCP_H
+#define RCP_INCLUDE_RCP_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -1919,6 +1919,6 @@ uint32_t HMS_Rcp_SetRequestGetDataCallback(Rcp_Request *request, Rcp_OnGetDataCa
 #ifdef __cplusplus
 }
 #endif
-#endif // NDK_INCLUDE_RCP_H
+#endif // RCP_INCLUDE_RCP_H
 
 /** @} */

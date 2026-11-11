@@ -28,20 +28,20 @@ namespace urpc_d {
 class CppUrpcDGenerator : public FlowbufGenerator {
 public:
     CppUrpcDGenerator() : FlowbufGenerator() {}
-    bool generate_onefile(const FileDesc &fd, const std::string &output_path) override;
+    bool generate_onefile(const FileDesc &fd, const std::string &outputPath) override;
 
 private:
-    std::string m_out_path;
-    std::string m_file_name;
+    std::string m_outPath;
+    std::string m_fileName;
     std::string m_namespace;
-    std::fstream m_head_code_fs;
-    std::fstream m_impl_code_fs;
+    std::fstream m_headCodeFs;
+    std::fstream m_implCodeFs;
 
     bool is_stream(const FileDesc &fd) const;
 
-    void generate_conditional_compilation_macros(int32_t index);
+    void GenerateConditionalCompilationMacros(int32_t index);
     void generate_includes(const FileDesc &fd);
-    void generate_namespace(int32_t index);
+    void GenerateNamespace(int32_t index);
 };
 }
 }

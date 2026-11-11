@@ -351,16 +351,19 @@ int32_t Stub::StubReplyCallBack(const uint8_t *buffer, uint32_t len, void *arg, 
             LOGE(TAG, "write reply is failed");
         }
     } else {
-        // Because flowbuf uses free() to release memory, malloc() is used here.
-        uint8_t *fbBuf = (uint8_t *)malloc(len);
-        if (fbBuf == nullptr) {
-            LOGE(TAG, "malloc failed.");
-            return NSTACKX_EFAILED;
-        }
-        if (memcpy_s(fbBuf, len, buffer, len) != EOK) {
-            free(fbBuf);
-            LOGE(TAG, "memcpy_s failed.");
-            return NSTACKX_EFAILED;
+        uint8_t *fbBuf = nullptr;
+        if (len > 0) {
+            // Because flowbuf uses free() to release memory, malloc() is used here.
+            fbBuf = static_cast<uint8_t *>(malloc(len));
+            if (fbBuf == nullptr) {
+                LOGE(TAG, "malloc failed.");
+                return NSTACKX_EFAILED;
+            }
+            if (memcpy_s(fbBuf, len, buffer, len) != EOK) {
+                free(fbBuf);
+                LOGE(TAG, "memcpy_s failed.");
+                return NSTACKX_EFAILED;
+            }
         }
         StubReply reply = {.buf = fbBuf, .len = len, .status = status};
         if (!stub->WriteReply(reply, requestId)) {

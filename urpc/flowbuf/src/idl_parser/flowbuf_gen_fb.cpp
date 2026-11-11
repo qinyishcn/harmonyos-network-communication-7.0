@@ -29,15 +29,15 @@ using namespace std;
 namespace flowbuf {
 
 void FlowbufGenFb::create_fbs(const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                              const std::vector<std::string> &output_path)
+                              const std::vector<std::string> &outputPath)
 {
     for (uint32_t i = 0; i < filedescs.size(); i++) {
-        if (!output_path[i].empty() && access(output_path[i].data(), W_OK) == -1) {
+        if (!outputPath[i].empty() && access(outputPath[i].data(), W_OK) == -1) {
             std::cout << "file path not exist" << std::endl;
             return;
         }
 
-        std::string file_path = output_path[i] + filedescs[i]->get_name() + ".fb";
+        std::string file_path = outputPath[i] + filedescs[i]->get_name() + ".fb";
         struct stat st;
         int ret = access(file_path.data(), W_OK);
         if (ret == 0) {

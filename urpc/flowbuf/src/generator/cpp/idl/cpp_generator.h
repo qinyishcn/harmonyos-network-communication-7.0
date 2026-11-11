@@ -27,20 +27,20 @@ namespace cpp {
 
 class CppGenerator : public FlowbufGenerator {
 public:
-    bool generate_onefile(const FileDesc &fd, const std::string &output_path) override;
+    bool generate_onefile(const FileDesc &fd, const std::string &outputPath) override;
 
 private:
-    bool open_files(const FileDesc &fd, const std::string &output_path);
+    bool open_files(const FileDesc &fd, const std::string &outputPath);
     void generate_headinfo(const FileDesc &fd);
     void generate_class_define(const FileDesc &fd);
     void generate_enum(const FileDesc &fd);
     void generate_oneof(const FileDesc &fd);
     void generate_message(const FileDesc &fd);
-    void generate_tail();
+    void GenerateTail();
 
-    std::fstream m_head_fs;
-    std::fstream m_impl_fs;
-    std::string m_include_macro;
+    std::fstream m_headFs;
+    std::fstream m_implFs;
+    std::string m_includeMacro;
     CppCommon::PkgNamespace m_namespace_info;
 };
 }

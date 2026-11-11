@@ -32,13 +32,13 @@ public:
 
 private:
     // code frame
-    void generate_field_offset() final;
-    void generate_static_function() final;
-    void generate_raw_release_function() final;
-    void generate_field_function() final;
-    void generate_self_definition() final;
-    void generate_rawdata_serialize() final;
-    void generate_rawdata_deserialize() final;
+    void GenerateFieldOffset() final;
+    void GenerateStaticFunction() final;
+    void GenerateRawReleaseFunction() final;
+    void GenerateFieldFunction() final;
+    void GenerateSelfDefinition() final;
+    void GenerateRawdataSerialize() final;
+    void GenerateRawdataDeserialize() final;
 
     // function implement
 
@@ -62,11 +62,11 @@ private:
     void generate_oneof_get_code(const std::shared_ptr<const FieldDesc>& field_desc) final;
     void generate_rawdata_get_code(const std::shared_ptr<const FieldDesc>& field_desc) final;
 
-    void generate_oneof_field_enum_definition();
-    void generate_oneof_field_control_func();
-    string generate_oneof_setting_template(const string& field_name) const;
+    void GenerateOneofFieldEnumDefinition();
+    void GenerateOneofFieldControlFunc();
+    string GenerateOneofSettingTemplate(const string& fieldName) const;
     string generate_oneof_getting_template(const std::shared_ptr<const FieldDesc>& field_desc,
-        const string& field_name, const string& ret_str) const;
+        const string& fieldName, const string& retStr) const;
 };
 
 }

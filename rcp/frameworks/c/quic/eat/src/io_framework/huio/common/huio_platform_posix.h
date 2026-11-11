@@ -181,7 +181,10 @@ static inline void uniform_push_entry(uniform_list_entry *head, uniform_list_ent
 
 static inline void *uniform_alloc(size_t length)
 {
-    return malloc(length);
+    if (length > 0) {
+        return malloc(length);
+    }
+    return NULL;
 }
 
 static inline void uniform_free(void *ptr)

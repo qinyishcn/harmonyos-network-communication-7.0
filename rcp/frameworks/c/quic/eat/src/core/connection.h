@@ -229,9 +229,9 @@ typedef struct EAT_Connection {
     // Mutex to modify |streamIdMap| from different threads
     PlatMutex streamIdMapMutex;
 
-    // Streams that can send or retransmit data
-    // TODO(@xyh): Consider whether to remove stream from the list when stream currently doesn't have data to send or
-    // retransmit (in MsQUIC, it will not be removed)
+    // Streams that can send or retransmit data.
+    // Keep streams in the list when they currently have no data to send or retransmit
+    // (in MsQUIC, they are not removed).
     Hlist activeStreamList;
 
     // Uses atomic variable since self-created streams and peer-created streams may increase this value on different
@@ -407,7 +407,6 @@ static inline EAT_Connection *EAT_ConnectionCast(EAT_BaseConnection *conn)
 }
 
 
-
 /*************************************************************
     interfaces for Crypto
 *************************************************************/
@@ -483,8 +482,6 @@ static inline uint16_t EAT_ConnDecryptPacket(EAT_Connection *connection, EAT_Par
     }
     return (uint16_t)EAT_CryptoDecryptPacket(&connection->crypto, encryptParam);
 }
-
-
 
 static inline bool EAT_ConnUniStreamIsLocalInitialized(EAT_Connection *connection, uint64_t streamId)
 {

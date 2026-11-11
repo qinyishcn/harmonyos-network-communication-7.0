@@ -137,11 +137,11 @@ std::string NetworkProfilerUtils::GetRawHeader(std::shared_ptr<Rcp::Headers> hea
     }
     std::string rawHeader;
     std::for_each(headers->begin(), headers->end(),
-                  [&rawHeader](const std::pair<std::string, std::vector<std::string>> &item) {
-                        if (!item.second.empty()) {
-                            rawHeader += item.first + ":" + *item.second.begin() + "\r\n";
-                        }
-                  });
+        [&rawHeader](const std::pair<std::string, std::vector<std::string>> &item) {
+            if (!item.second.empty()) {
+                rawHeader += item.first + ":" + *item.second.begin() + "\r\n";
+            }
+        });
     return rawHeader;
 }
 } // namespace OHOS::NetStackExt::Rcp

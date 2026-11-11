@@ -25,7 +25,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicConnSetOpt(Rcp_QuicConn *conn, Rcp_QuicConnOpt opt
         QUIC_LOGE("HMS_Rcp_QuicConnSetOpt: Invalid parameters");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicConnSetOpt: Connection already destroyed");
@@ -286,7 +286,7 @@ Rcp_QuicErrorCode HMS_Rcp_QuicStreamSetOpt(Rcp_QuicConn *conn, uint64_t streamId
         QUIC_LOGE("HMS_Rcp_QuicStreamSetOpt: Invalid parameters");
         return RCP_QUIC_ERROR_CODE_INVALID_PARAM;
     }
-    auto handle = static_cast<Rcp_QuicConnHandle *>(conn);
+    auto handle = static_cast<RcpQuicConnHandle *>(conn);
     auto ctx = (*handle)->context;
     if (ctx == nullptr) {
         QUIC_LOGE("HMS_Rcp_QuicStreamSetOpt: Connection already destroyed");

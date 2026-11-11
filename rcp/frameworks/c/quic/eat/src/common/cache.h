@@ -87,21 +87,14 @@ static inline void EAT_CacheUninit(EAT_Cache *cache)
 
 static inline void *EAT_CacheAlloc(EAT_Cache *cache)
 {
-    if (cache == NULL) {
-        return NULL;
-    }
-
+    if (cache == NULL) return NULL;
     void *element = (void *)CacheEntryPop(&cache->head);
     if (element == NULL) {
         element = malloc(cache->elementSize);
     } else if (cache->size > 0) {
         --cache->size;
     }
-
-    if (element != NULL) {
-        ++cache->inUseSize;
-    }
-
+    if (element != NULL) ++cache->inUseSize;
     return element;
 }
 

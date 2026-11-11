@@ -24,6 +24,7 @@
 using namespace OHOS::NetStackExt::Rcp;
 
 namespace OHOS::NetStackExt::RcpC {
+static constexpr size_t MAX_GET_DATA_SIZE = 1024UL * 1024UL * 1024UL;
 static const std::string RCP_STRING_CONTENT_TYPE = "content-type";
 static const std::string RCP_STRING_CONTENT_TYPE_TEXT = "text/plain";
 static const std::string RCP_STRING_CONTENT_TYPE_FORM = "application/x-www-form-urlencoded";
@@ -130,6 +131,9 @@ static std::shared_ptr<Form> RcpToCppForm(Rcp_Form *cForm)
 static GetDataCallback RcpMakeGetDataCallback(Rcp_GetDataCallback &getCallback)
 {
     return [getCallback](size_t maxSize) -> std::shared_ptr<std::string> {
+        if (maxSize == 0 || maxSize > MAX_GET_DATA_SIZE) {
+            return nullptr;
+        }
         char *out = static_cast<char *>(malloc(maxSize * sizeof(char)));
         if (out == nullptr) {
             return nullptr;
@@ -157,6 +161,9 @@ static GetDataCallback RcpMakeOnGetDataCallback(const Rcp_OnGetDataCallback &onG
             return nullptr;
         }
 
+        if (maxSize == 0 || maxSize > MAX_GET_DATA_SIZE) {
+            return nullptr;
+        }
         char *out = static_cast<char *>(malloc(maxSize * sizeof(char)));
         if (out == nullptr) {
             return nullptr;
@@ -403,7 +410,7 @@ static void RcpSetContentTypeForRequest(const Rcp_Request *cRequest, const std::
             return;
         }
     }
-    
+
     switch (cRequestContent->type) {
         case RCP_CONTENT_TYPE_STRING:
             RcpSetContentType(headers, RCP_STRING_CONTENT_TYPE_TEXT);

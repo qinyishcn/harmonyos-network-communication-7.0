@@ -40,7 +40,7 @@ struct FormatTime {
 std::string get_all_import_package(const FileDesc& fd);
 
 // get package path. eg. path.name => path/name
-std::string get_package_path(const std::string& package_str);
+std::string GetPackagePath(const std::string& package_str);
 
 // get dir from package path. eg. path.name => {path, name}
 std::vector<std::string> get_package_dir(const std::string& package_path);
@@ -55,20 +55,20 @@ std::string get_package_name(const FileDesc& fd);
 std::string get_variable_type(const std::shared_ptr<const FieldDesc>& field_desc, const std::string& rename_package);
 std::string get_variable_type(const std::shared_ptr<const MapDesc>& map_desc, const std::string& rename_package);
 
-const std::string get_first_upper(const std::string &str);
-const std::string get_all_upper(const std::string &str);
-const std::string get_all_lower(const std::string &str);
+const std::string GetFirstUpper(const std::string &str);
+const std::string GetAllUpper(const std::string &str);
+const std::string GetAllLower(const std::string &str);
 
-const std::string create_and_get_dir_path(const std::string output_path, const std::string m_package_name);
-std::string get_enum_prefix(const std::string& fullname);
-std::string get_real_full_name(const std::string& fullname);
+const std::string CreateAndGetDirPath(const std::string outputPath, const std::string mPackageName);
+std::string GetEnumPrefix(const std::string& fullname);
+std::string GetRealFullName(const std::string& fullname);
 
-std::string replace_with(const std::string& input_str, const char origin, const std::string& target);
-std::string get_namespace(const std::string& defiend_package);
-std::string get_typename(const std::string& defiend_name);
-std::string get_real_typename(bool is_import, const std::string& package, const std::string& name);
-bool is_subdir(const std::string pkg_str);
-bool mkdirs(std::string const& path);
+std::string ReplaceWith(const std::string& input_str, const char origin, const std::string& target);
+std::string GetNamespace(const std::string& defiend_package);
+std::string GetTypename(const std::string& defiend_name);
+std::string GetRealTypename(bool is_import, const std::string& package, const std::string& name);
+bool IsSubdir(const std::string pkg_str);
+bool Mkdirs(std::string const& path);
 
 bool check_service_legitimate(const FileDesc &fd);
 FormatTime get_time();

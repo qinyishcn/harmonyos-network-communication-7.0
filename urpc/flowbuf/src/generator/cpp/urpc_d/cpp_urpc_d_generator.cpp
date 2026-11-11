@@ -40,15 +40,15 @@ bool CppUrpcDGenerator::is_stream(const FileDesc &fd) const
     return false;
 }
 
-void CppUrpcDGenerator::generate_conditional_compilation_macros(int32_t index)
+void CppUrpcDGenerator::GenerateConditionalCompilationMacros(int32_t index)
 {
-    string upname = m_file_name;
+    string upname = m_fileName;
     (void)transform(upname.begin(), upname.end(), upname.begin(), ::toupper);
     if (index == FILE_BEGIN) {
-        m_head_code_fs << "#ifndef " << upname << "_URPC_FB_H\n";
-        m_head_code_fs << "#define " << upname << "_URPC_FB_H\n\n";
+        m_headCodeFs << "#ifndef " << upname << "_URPC_FB_H\n";
+        m_headCodeFs << "#define " << upname << "_URPC_FB_H\n\n";
     } else if (index == FILE_END) {
-        m_head_code_fs << "#endif";
+        m_headCodeFs << "#endif";
     } else {
         return;
     }
@@ -56,69 +56,69 @@ void CppUrpcDGenerator::generate_conditional_compilation_macros(int32_t index)
 
 void CppUrpcDGenerator::generate_includes(const FileDesc &fd)
 {
-    m_impl_code_fs << "#include \"" << m_file_name << ".urpc.fb.h\"\n\n";
-    m_head_code_fs << "#include \"cpp/urpc_cpp.h\"\n";
+    m_implCodeFs << "#include \"" << m_fileName << ".urpc.fb.h\"\n\n";
+    m_headCodeFs << "#include \"cpp/urpc_cpp.h\"\n";
     // if file contains no message, no .fb.h files should be included
     if (fd.message_count() > 0) {
-        m_head_code_fs << "#include \"" << m_file_name << ".fb.h\"\n";
+        m_headCodeFs << "#include \"" << m_fileName << ".fb.h\"\n";
     }
-    m_head_code_fs << CppCommon::get_fd_includes(fd) << "\n";
+    m_headCodeFs << CppCommon::get_fd_includes(fd) << "\n";
 }
 
-void CppUrpcDGenerator::generate_namespace(int32_t index)
+void CppUrpcDGenerator::GenerateNamespace(int32_t index)
 {
-    auto namespace_info = CppCommon::get_namespace_info(m_namespace);
+    auto namespace_info = CppCommon::GetNamespaceInfo(m_namespace);
     if (index == FILE_BEGIN) {
-        m_head_code_fs << namespace_info.namespace_begin << "\n";
-        m_impl_code_fs << namespace_info.namespace_begin << "\n\n";
+        m_headCodeFs << namespace_info.namespaceBegin << "\n";
+        m_implCodeFs << namespace_info.namespaceBegin << "\n\n";
     } else if (index == FILE_END) {
-        m_head_code_fs << namespace_info.namespace_end;
-        m_impl_code_fs << namespace_info.namespace_end;
+        m_headCodeFs << namespace_info.namespaceEnd;
+        m_implCodeFs << namespace_info.namespaceEnd;
     } else {
         return;
     }
 }
 
-bool CppUrpcDGenerator::generate_onefile(const FileDesc &fd, const std::string &output_path)
+bool CppUrpcDGenerator::generate_onefile(const FileDesc &fd, const std::string &outputPath)
 {
-    m_file_name = fd.get_name();
+    m_fileName = fd.get_name();
     m_namespace = fd.get_package();
-    m_out_path = output_path;
+    m_outPath = outputPath;
 
     if (!check_service_legitimate(fd)) {
         return false;
     }
 
-    if (!open_file(m_head_code_fs, m_out_path + m_file_name + ".urpc.fb.h")) {
+    if (!open_file(m_headCodeFs, m_outPath + m_fileName + ".urpc.fb.h")) {
         return false;
     }
 
-    if (!open_file(m_impl_code_fs, m_out_path + m_file_name + ".urpc.fb.cpp")) {
-        close_file(m_head_code_fs);
+    if (!open_file(m_implCodeFs, m_outPath + m_fileName + ".urpc.fb.cpp")) {
+        close_file(m_headCodeFs);
         return false;
     }
 
-    m_head_code_fs << CppCommon::generate_copyright();
-    m_impl_code_fs << CppCommon::generate_copyright();
-    generate_conditional_compilation_macros(FILE_BEGIN);
+    m_headCodeFs << CppCommon::GenerateCopyright();
+    m_implCodeFs << CppCommon::GenerateCopyright();
+    GenerateConditionalCompilationMacros(FILE_BEGIN);
     generate_includes(fd);
-    generate_namespace(FILE_BEGIN);
+    GenerateNamespace(FILE_BEGIN);
     shared_ptr<FileDesc> file_desc = make_shared<FileDesc>(fd);
     CppUrpcDProcessor processor(file_desc);
-    if (!processor.generate_code()) {
-        close_file(m_head_code_fs);
-        close_file(m_impl_code_fs);
+    if (!processor.GenerateCode()) {
+        close_file(m_headCodeFs);
+        close_file(m_implCodeFs);
         return false;
     }
 
-    m_head_code_fs << processor.get_head_code();
-    m_impl_code_fs << processor.get_impl_code();
+    m_headCodeFs << processor.GetHeadCode();
+    m_implCodeFs << processor.GetImplCode();
 
-    generate_namespace(FILE_END);
-    generate_conditional_compilation_macros(FILE_END);
+    GenerateNamespace(FILE_END);
+    GenerateConditionalCompilationMacros(FILE_END);
 
-    close_file(m_head_code_fs);
-    close_file(m_impl_code_fs);
+    close_file(m_headCodeFs);
+    close_file(m_implCodeFs);
 
     return !m_err;
 }

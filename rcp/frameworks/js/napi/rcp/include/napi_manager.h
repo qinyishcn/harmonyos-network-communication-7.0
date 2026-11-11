@@ -65,7 +65,9 @@ private:
     std::unordered_map<std::string, std::shared_ptr<Session>> defaultSessionMap_;
     std::unordered_map<std::string, std::shared_ptr<FetchContext>> fetchMap_;
 
+public:
     explicit NapiManager(napi_env env);
+private:
     napi_env env_ = nullptr;
     uint64_t moduleId_ = 0;
 #ifndef NODE_RCP

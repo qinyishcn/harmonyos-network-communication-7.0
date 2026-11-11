@@ -20,6 +20,8 @@
 #include "quic_dns.h"
 #include "securec.h"
 
+static constexpr size_t HEX_CHARS_PER_BYTE = 2;
+
 struct ErrorMap {
     EAT_ErrorCode earError;
     Rcp_QuicErrorCode rcpError;
@@ -98,7 +100,7 @@ std::string BytesToHex(const uint8_t *data, size_t len)
     }
 
     std::string hexStr;
-    hexStr.reserve(len * 2);
+    hexStr.reserve(len * HEX_CHARS_PER_BYTE);
     for (size_t i = 0; i < len; i++) {
         char buf[HEX_BUF_SIZE];
         int ret = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "%02x", data[i]);

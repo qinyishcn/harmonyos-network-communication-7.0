@@ -22,7 +22,7 @@ namespace flowbuf {
 class FlowbufGenFb {
 public:
     void create_fbs(const std::vector<std::shared_ptr<FileDesc>> filedescs,
-                    const std::vector<std::string> &output_path);
+                    const std::vector<std::string> &outputPath);
 
 private:
     std::string splice_fullname(const std::string &package_name,

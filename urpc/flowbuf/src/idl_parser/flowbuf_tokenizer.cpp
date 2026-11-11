@@ -35,7 +35,7 @@ const uint32_t OCTAL_BASE = 8;
 const uint32_t DECIMAL_BASE = 10;
 const uint32_t HEX_BASE = 16;
 
-bool read_file(const std::string &filename, std::string &outbuf)
+bool ReadFileContent(const std::string &filename, std::string &outbuf)
 {
 #ifdef _WIN32
         char path[MAX_PATH] = {0};
@@ -46,17 +46,14 @@ bool read_file(const std::string &filename, std::string &outbuf)
         if (filename.size() >= PATH_MAX) {
             return false;
         }
-        auto path = realpath(filename.c_str(), nullptr);
-        if (path == nullptr) {
+        char path[PATH_MAX] = {0};
+        if (realpath(filename.c_str(), path) == nullptr) {
             return false;
         }
 #endif
 
     std::ifstream ifs;
     ifs.open(path, std::ifstream::in | std::ios::binary);
-#ifndef _WIN32
-    free(path);
-#endif
     if (!ifs.is_open()) {
         return false;
     }
@@ -75,38 +72,38 @@ bool read_file(const std::string &filename, std::string &outbuf)
     return true;
 }
 
-std::string get_filename(const std::string &idl_file)
+std::string GetFilename(const std::string &idlFile)
 {
 #ifdef _WIN32
-    DWORD attribute = GetFileAttributes(idl_file.c_str());
+    DWORD attribute = GetFileAttributes(idlFile.c_str());
     if (attribute != INVALID_FILE_ATTRIBUTES && (attribute & FILE_ATTRIBUTE_DIRECTORY)) {
         return "";
     }
 #else
     struct stat s;
-    if (stat(idl_file.c_str(), &s) == 0 && S_ISDIR(s.st_mode)) {
+    if (stat(idlFile.c_str(), &s) == 0 && S_ISDIR(s.st_mode)) {
         return "";
     }
 #endif
 
-    size_t end = idl_file.find_last_of('.');
+    size_t end = idlFile.find_last_of('.');
     if (end == std::string::npos) {
         return "";
     }
 
 #ifdef _WIN32
-    size_t start = idl_file.find_last_of('\\');
+    size_t start = idlFile.find_last_of('\\');
 #else
-    size_t start = idl_file.find_last_of('/');
+    size_t start = idlFile.find_last_of('/');
 #endif
     if (start == std::string::npos) {
-        return idl_file.substr(0, end);
+        return idlFile.substr(0, end);
     } else {
-        return idl_file.substr(start + 1, (end - start) - 1);
+        return idlFile.substr(start + 1, (end - start) - 1);
     }
 }
 
-uint32_t char_to_int(char c)
+uint32_t CharToInt(char c)
 {
     if (c >= '0' && c <= '9') {
         return static_cast<uint32_t>(c - '0');
@@ -206,10 +203,10 @@ bool FlowbufTokenizer::parse_integer(uint64_t &val)
             return false;
         }
         uint64_t pre_next_value = value * base;
-        if ((UINT64_MAX - pre_next_value) < static_cast<uint64_t>(char_to_int(m_current.m_text[index]))) {
+        if ((UINT64_MAX - pre_next_value) < static_cast<uint64_t>(CharToInt(m_current.m_text[index]))) {
             return false;
         }
-        value = pre_next_value + static_cast<uint64_t>(char_to_int(m_current.m_text[index]));
+        value = pre_next_value + static_cast<uint64_t>(CharToInt(m_current.m_text[index]));
     }
 
     val = value;

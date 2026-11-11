@@ -52,19 +52,19 @@ bool check_service_legitimate(const FileDesc &fd)
 
 std::string get_all_import_package(const FileDesc& fd)
 {
-    std::string import_pkg_str;
+    std::string importPkgStr;
     auto const rename_pkg_mp = rename_import_package(fd);
     for (auto it = rename_pkg_mp.cbegin(); it != rename_pkg_mp.cend(); ++it) {
-        auto package_path = get_package_path(it->first);
+        auto packagePath = GetPackagePath(it->first);
         if (it->second == "") {
             continue;
-        } else if (is_subdir(package_path)) {
-            import_pkg_str += "    " + it->second + " \"" + package_path + "\"\n";
+        } else if (IsSubdir(packagePath)) {
+            importPkgStr += "    " + it->second + " \"" + packagePath + "\"\n";
         } else {
-            import_pkg_str += "    \"" + it->second + "\"\n";
+            importPkgStr += "    \"" + it->second + "\"\n";
         }
     }
-    return import_pkg_str;
+    return importPkgStr;
 }
 
 std::map<std::string, std::string> rename_import_package(const FileDesc& fd)
@@ -74,156 +74,156 @@ std::map<std::string, std::string> rename_import_package(const FileDesc& fd)
     std::map<std::string, std::string> rename_pkg_mp;
     for (auto it = mp.cbegin(); it != mp.cend(); ++it) {
         auto import_file = it->second.m_filedesc;
-        auto pkg_str = import_file->get_package();
-        if (pkg_str == fd.get_package()) {
-            rename_pkg_mp[pkg_str] = "";
-        } else if (is_subdir(pkg_str)) {
+        auto pkgStr = import_file->get_package();
+        if (pkgStr == fd.get_package()) {
+            rename_pkg_mp[pkgStr] = "";
+        } else if (IsSubdir(pkgStr)) {
             auto pkg_name = get_package_name(*import_file);
-            rename_pkg_mp[pkg_str] = package_count[pkg_name]++ > 0 ?
+            rename_pkg_mp[pkgStr] = package_count[pkg_name]++ > 0 ?
                                        pkg_name + std::to_string(package_count[pkg_name] - 1) : pkg_name;
         } else {
-            rename_pkg_mp[pkg_str] = pkg_str;
+            rename_pkg_mp[pkgStr] = pkgStr;
         }
     }
     return rename_pkg_mp;
 }
 
-std::string replace_with(const std::string& input_str, const char origin, const std::string& target)
+std::string ReplaceWith(const std::string& inputStr, const char origin, const std::string& target)
 {
-    std::stringstream input(input_str);
-    std::string output_str;
+    std::stringstream input(inputStr);
+    std::string outputStr;
     std::string tmp;
     if (getline(input, tmp, origin)) {
-        output_str += tmp;
+        outputStr += tmp;
     }
 
     while (getline(input, tmp, origin)) {
-        output_str += target;
-        output_str += tmp;
+        outputStr += target;
+        outputStr += tmp;
     }
 
-    return output_str;
+    return outputStr;
 }
 
-std::string get_package_path(const std::string& package_str)
+std::string GetPackagePath(const std::string& packageStr)
 {
-    std::string pkg_path = package_str;
-    pkg_path = replace_with(package_str, '.', std::string("/"));
-    return pkg_path;
+    std::string pkgPath = packageStr;
+    pkgPath = ReplaceWith(packageStr, '.', std::string("/"));
+    return pkgPath;
 }
 
-std::vector<std::string> get_package_dir(const std::string& package_path)
+std::vector<std::string> get_package_dir(const std::string& packagePath)
 {
     std::vector<std::string> pkg_dir;
     std::string::size_type begin = 0;
     std::string::size_type end = 0;
-    while (package_path.find('/', begin) != std::string::npos) {
-        end = package_path.find('/', begin);
-        pkg_dir.push_back(package_path.substr(begin, end - begin));
+    while (packagePath.find('/', begin) != std::string::npos) {
+        end = packagePath.find('/', begin);
+        pkg_dir.push_back(packagePath.substr(begin, end - begin));
         begin = end + 1;
     }
-    pkg_dir.push_back(package_path.substr(begin));
+    pkg_dir.push_back(packagePath.substr(begin));
     return pkg_dir;
 }
 
 std::string get_package_name(const FileDesc& fd)
 {
-    std::string pkg_str = fd.get_package();
-    pkg_str = pkg_str.find_last_of('.') == std::string::npos ? pkg_str : pkg_str.substr(pkg_str.find_last_of('.') + 1);
-    return pkg_str;
+    std::string pkgStr = fd.get_package();
+    pkgStr = pkgStr.find_last_of('.') == std::string::npos ? pkgStr : pkgStr.substr(pkgStr.find_last_of('.') + 1);
+    return pkgStr;
 }
 
-std::string get_variable_type(const std::shared_ptr<const FieldDesc>& field_desc, const std::string& rename_package)
+std::string get_variable_type(const std::shared_ptr<const FieldDesc>& field_desc, const std::string& renamePackage)
 {
-    return get_real_typename(field_desc->is_import(), rename_package,
-                             field_desc->get_definedname());
+    return GetRealTypename(field_desc->is_import(), renamePackage,
+        field_desc->get_definedname());
 }
 
-std::string get_variable_type(const std::shared_ptr<const MapDesc>& map_desc, const std::string& rename_package)
+std::string get_variable_type(const std::shared_ptr<const MapDesc>& map_desc, const std::string& renamePackage)
 {
-    return get_real_typename(map_desc->is_import(), rename_package, map_desc->get_value_typename().m_name);
+    return GetRealTypename(map_desc->is_import(), renamePackage, map_desc->get_value_typename().m_name);
 }
 
-std::string get_namespace(const std::string& defiend_package)
+std::string GetNamespace(const std::string& defiendPackage)
 {
-    return "::" + replace_with(defiend_package, '.', std::string("::"));
+    return "::" + ReplaceWith(defiendPackage, '.', std::string("::"));
 }
 
-std::string get_real_typename(bool is_import, const std::string& package, const std::string& name)
+std::string GetRealTypename(bool isImport, const std::string& package, const std::string& name)
 {
-    if (is_import && !package.empty()) {
-        auto typename_str = replace_with(name, '.', std::string("_"));
+    if (isImport && !package.empty()) {
+        auto typename_str = ReplaceWith(name, '.', std::string("_"));
         return package + "." + typename_str;
     } else {
-        return replace_with(name, '.', std::string("_"));
+        return ReplaceWith(name, '.', std::string("_"));
     }
 }
 
-bool is_subdir(const std::string pkg_str)
+bool IsSubdir(const std::string pkgStr)
 {
-    return pkg_str.find('/') != 0;
+    return pkgStr.find('/') != 0;
 }
 
-const std::string get_first_upper(const std::string &str)
+const std::string GetFirstUpper(const std::string &str)
 {
-    auto first_upper_str = str;
-    (void)transform(first_upper_str.begin(), first_upper_str.begin() + 1, first_upper_str.begin(), ::toupper);
-    return first_upper_str;
+    auto firstUpperStr = str;
+    (void)transform(firstUpperStr.begin(), firstUpperStr.begin() + 1, firstUpperStr.begin(), ::toupper);
+    return firstUpperStr;
 }
 
-const std::string get_all_upper(const std::string &str)
+const std::string GetAllUpper(const std::string &str)
 {
-    auto upper_str = str;
-    (void)transform(upper_str.begin(), upper_str.end(), upper_str.begin(), ::toupper);
-    return upper_str;
+    auto upperStr = str;
+    (void)transform(upperStr.begin(), upperStr.end(), upperStr.begin(), ::toupper);
+    return upperStr;
 }
 
-const std::string get_all_lower(const std::string &str)
+const std::string GetAllLower(const std::string &str)
 {
-    auto lower_str = str;
-    (void)transform(lower_str.begin(), lower_str.end(), lower_str.begin(), ::tolower);
-    return lower_str;
+    auto lowerStr = str;
+    (void)transform(lowerStr.begin(), lowerStr.end(), lowerStr.begin(), ::tolower);
+    return lowerStr;
 }
 
-std::string get_real_full_name(const std::string& fullname)
+std::string GetRealFullName(const std::string& fullname)
 {
-    return replace_with(fullname, '.', std::string("_"));
+    return ReplaceWith(fullname, '.', std::string("_"));
 }
 
-std::string get_enum_prefix(const std::string& fullname)
+std::string GetEnumPrefix(const std::string& fullname)
 {
     auto pos = fullname.find_last_of('.');
     if (pos != std::string::npos) {
         auto tmp = fullname + "_";
-        return replace_with(tmp, '.', std::string("_"));
+        return ReplaceWith(tmp, '.', std::string("_"));
     }
 
     return "";
 }
 
-const std::string create_and_get_dir_path(const std::string output_path, const std::string m_package_name)
+const std::string CreateAndGetDirPath(const std::string outputPath, const std::string mPackageName)
 {
-    std::string package_path = get_package_path(m_package_name);
-    std::string current_path = output_path;
-    std::vector<std::string> package_dir = get_package_dir(package_path);
+    std::string packagePath = GetPackagePath(mPackageName);
+    std::string currentPath = outputPath;
+    std::vector<std::string> package_dir = get_package_dir(packagePath);
     for (const auto& dir : package_dir) {
-        current_path += dir + '/';
+        currentPath += dir + '/';
 #ifdef _WIN32
-        if (mkdir(current_path.data()) == 0) {
+        if (mkdir(currentPath.data()) == 0) {
 #else
-        if (mkdir(current_path.data(), S_IRWXU) == 0) {
+        if (mkdir(currentPath.data(), S_IRWXU) == 0) {
 #endif
             continue;
-        } else if (access(current_path.data(), W_OK) == 0) {
+        } else if (access(currentPath.data(), W_OK) == 0) {
             continue;
         } else {
             return std::string();
         }
     }
-    return output_path + package_path + '/';
+    return outputPath + packagePath + '/';
 }
 
-bool mkdirs(std::string const& path)
+bool Mkdirs(std::string const& path)
 {
     std::string p = path;
     std::string disk;
@@ -278,18 +278,18 @@ bool mkdirs(std::string const& path)
 FormatTime get_time()
 {
     time_t current = time(nullptr);
-    tm tm_time;
+    tm tmTime;
 #ifdef _WIN32
-    (void)localtime_s(&tm_time, &current);
+    (void)localtime_s(&tmTime, &current);
 #else
-    (void)localtime_r(&current, &tm_time);
+    (void)localtime_r(&current, &tmTime);
 #endif
 
     FormatTime format_time;
-    char return_time[256];
-    format_time.year = strftime(return_time, sizeof(return_time), "%Y", &tm_time) == 0 ? "" : std::string(return_time);
-    format_time.month = strftime(return_time, sizeof(return_time), "%m", &tm_time) == 0 ? "" : std::string(return_time);
-    format_time.day = strftime(return_time, sizeof(return_time), "%d", &tm_time) == 0 ? "" : std::string(return_time);
+    char returnTime[256];
+    format_time.year = strftime(returnTime, sizeof(returnTime), "%Y", &tmTime) == 0 ? "" : std::string(returnTime);
+    format_time.month = strftime(returnTime, sizeof(returnTime), "%m", &tmTime) == 0 ? "" : std::string(returnTime);
+    format_time.day = strftime(returnTime, sizeof(returnTime), "%d", &tmTime) == 0 ? "" : std::string(returnTime);
     return format_time;
 }
 }

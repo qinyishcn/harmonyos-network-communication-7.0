@@ -102,18 +102,12 @@ typedef enum EAT_PacketType {
 static inline const char *EAT_PacketTypeToStr(EAT_PacketType type)
 {
     switch (type) {
-        case EAT_PKT_TYPE_INITIAL:
-            return "INITIAL";
-        case EAT_PKT_TYPE_0_RTT:
-            return "0_RTT";
-        case EAT_PKT_TYPE_HANDSHAKE:
-            return "HANDSHAKE";
-        case EAT_PKT_TYPE_RETRY:
-            return "RETRY";
-        case EAT_PKT_TYPE_SHORT:
-            return "SHORT";
-        default:
-            return "UNKNOWN";
+        case EAT_PKT_TYPE_INITIAL: return "INITIAL";
+        case EAT_PKT_TYPE_0_RTT: return "0_RTT";
+        case EAT_PKT_TYPE_HANDSHAKE: return "HANDSHAKE";
+        case EAT_PKT_TYPE_RETRY: return "RETRY";
+        case EAT_PKT_TYPE_SHORT: return "SHORT";
+        default: return "UNKNOWN";
     }
 };
 
@@ -157,63 +151,42 @@ typedef struct EAT_TPPacketHeaderInfo {
 static inline EAT_PacketType EAT_EncryptionLevelToPktType(EAT_EncryptionLevel level)
 {
     switch (level) {
-        case EAT_ENCRYPTION_LEVEL_1_RTT:
-            return EAT_PKT_TYPE_SHORT;
-        case EAT_ENCRYPTION_LEVEL_INITIAL:
-            return EAT_PKT_TYPE_INITIAL;
-        case EAT_ENCRYPTION_LEVEL_HANDSHAKE:
-            return EAT_PKT_TYPE_HANDSHAKE;
-        case EAT_ENCRYPTION_LEVEL_0_RTT:
-            return EAT_PKT_TYPE_0_RTT;
-        default:
-            return EAT_PKT_TYPE_SHORT;
+        case EAT_ENCRYPTION_LEVEL_1_RTT: return EAT_PKT_TYPE_SHORT;
+        case EAT_ENCRYPTION_LEVEL_INITIAL: return EAT_PKT_TYPE_INITIAL;
+        case EAT_ENCRYPTION_LEVEL_HANDSHAKE: return EAT_PKT_TYPE_HANDSHAKE;
+        case EAT_ENCRYPTION_LEVEL_0_RTT: return EAT_PKT_TYPE_0_RTT;
+        default: return EAT_PKT_TYPE_SHORT;
     }
 }
 
 static inline EAT_PacketNumberSpace EAT_PktTypeToPktNumSpace(EAT_PacketType type)
 {
     switch (type) {
-        case EAT_PKT_TYPE_SHORT:
-            return EAT_PKT_NUM_SPC_APP_DATA;
-        case EAT_PKT_TYPE_INITIAL:
-            return EAT_PKT_NUM_SPC_INITIAL;
-        case EAT_PKT_TYPE_HANDSHAKE:
-            return EAT_PKT_NUM_SPC_HANDSHAKE;
-        case EAT_PKT_TYPE_0_RTT:
-        default:
-            return EAT_PKT_NUM_SPC_NUMS;
+        case EAT_PKT_TYPE_SHORT: return EAT_PKT_NUM_SPC_APP_DATA;
+        case EAT_PKT_TYPE_INITIAL: return EAT_PKT_NUM_SPC_INITIAL;
+        case EAT_PKT_TYPE_HANDSHAKE: return EAT_PKT_NUM_SPC_HANDSHAKE;
+        case EAT_PKT_TYPE_0_RTT: default: return EAT_PKT_NUM_SPC_NUMS;
     }
 }
 
 static inline EAT_EncryptionLevel EAT_PktTypeToEncryptionLevel(EAT_PacketType type)
 {
     switch (type) {
-        case EAT_PKT_TYPE_SHORT:
-            return EAT_ENCRYPTION_LEVEL_1_RTT;
-        case EAT_PKT_TYPE_INITIAL:
-        case EAT_PKT_TYPE_RETRY:
-            return EAT_ENCRYPTION_LEVEL_INITIAL;
-        case EAT_PKT_TYPE_HANDSHAKE:
-            return EAT_ENCRYPTION_LEVEL_HANDSHAKE;
-        case EAT_PKT_TYPE_0_RTT:
-            return EAT_ENCRYPTION_LEVEL_0_RTT;
-        default:
-            return EAT_ENCRYPTION_LEVEL_1_RTT;
+        case EAT_PKT_TYPE_SHORT: return EAT_ENCRYPTION_LEVEL_1_RTT;
+        case EAT_PKT_TYPE_INITIAL: case EAT_PKT_TYPE_RETRY: return EAT_ENCRYPTION_LEVEL_INITIAL;
+        case EAT_PKT_TYPE_HANDSHAKE: return EAT_ENCRYPTION_LEVEL_HANDSHAKE;
+        case EAT_PKT_TYPE_0_RTT: return EAT_ENCRYPTION_LEVEL_0_RTT;
+        default: return EAT_ENCRYPTION_LEVEL_1_RTT;
     }
 }
 
 static inline EAT_PacketNumberSpace EAT_EncryptionLevelToPktNumSpace(EAT_EncryptionLevel level)
 {
     switch (level) {
-        case EAT_ENCRYPTION_LEVEL_1_RTT:
-        case EAT_ENCRYPTION_LEVEL_0_RTT:
-            return EAT_PKT_NUM_SPC_APP_DATA;
-        case EAT_ENCRYPTION_LEVEL_INITIAL:
-            return EAT_PKT_NUM_SPC_INITIAL;
-        case EAT_ENCRYPTION_LEVEL_HANDSHAKE:
-            return EAT_PKT_NUM_SPC_HANDSHAKE;
-        default:
-            return EAT_PKT_NUM_SPC_NUMS;
+        case EAT_ENCRYPTION_LEVEL_1_RTT: case EAT_ENCRYPTION_LEVEL_0_RTT: return EAT_PKT_NUM_SPC_APP_DATA;
+        case EAT_ENCRYPTION_LEVEL_INITIAL: return EAT_PKT_NUM_SPC_INITIAL;
+        case EAT_ENCRYPTION_LEVEL_HANDSHAKE: return EAT_PKT_NUM_SPC_HANDSHAKE;
+        default: return EAT_PKT_NUM_SPC_NUMS;
     }
 }
 

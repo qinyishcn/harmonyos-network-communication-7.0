@@ -813,8 +813,8 @@ static void EAT_ConnOnNetworkIdleDetectedExpire(EAT_Connection *connection, uint
         return;
     }
 
-    EAT_LOG_INFO("conn:%lu no network activity after %lu ms", EAT_GetConnSrcCid(connection), networkIdleDuration);
-    char *errorDetail = "no network activity";
+    EAT_LOG_INFO("conn:%lu no network traffic after %lu ms", EAT_GetConnSrcCid(connection), networkIdleDuration);
+    char *errorDetail = "no network traffic";
     EAT_ConnTearDown(connection, true, true, EAT_TRANSPORT_ERROR_INTERNAL_ERROR, errorDetail);
 }
 

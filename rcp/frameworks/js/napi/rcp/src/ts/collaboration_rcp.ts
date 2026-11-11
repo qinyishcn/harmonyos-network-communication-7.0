@@ -354,7 +354,7 @@ export namespace rcp {
       nativeRcp.setProcessorAdded();
     }).catch((err) => {
       loge(`failed to add processor, code: ${err.code}, message: ${err.message}`);
-    })
+    });
   }
 
   const permissionGranted: boolean = nativeRcp.hasPermission();
@@ -725,7 +725,7 @@ export namespace rcp {
         }
         (cookies as ResponseCookie[]).forEach((cookie, _) => {
           this.convertExpiresToGmt(cookie);
-        })
+        });
         return cookies as ResponseCookie[];
       });
     }
@@ -786,7 +786,7 @@ export namespace rcp {
         (cookies as ResponseCookie[]).forEach((cookie, _) => {
           cookie.expires = undefined;
           cookie.maxAge = -1;
-        })
+        });
       } else if (cookies) {
         (cookies as ResponseCookie).expires = undefined;
         (cookies as ResponseCookie).maxAge = -1;
@@ -920,7 +920,7 @@ export namespace rcp {
 
   export type AuthenticationChallengeInfo = Record<string, string>;
 
-  export type OnAuthenticationChallenge = (info: AuthenticationChallengeInfo[], response: Response, 
+  export type OnAuthenticationChallenge = (info: AuthenticationChallengeInfo[], response: Response,
       challengeCount: number) => ServerAuthentication | null;
   export type SecurityLayerType = 'ssl-tls' | 'tlcp';
 
@@ -1437,7 +1437,7 @@ export namespace rcp {
   });
 
   export function getDefaultSession(): DefaultSession {
-    let defaultSession  = weakRefDefaultSession?.deref();
+    let defaultSession = weakRefDefaultSession?.deref();
     if (!defaultSession) {
       logi('getDefaultSession init weakRefDefaultSession');
       defaultSession = new HttpSession(true);
@@ -1995,7 +1995,7 @@ export namespace rcp {
       if (Array.isArray(authenticateInfo)) {
         authInfos = authenticateInfo as string[];
       } else {
-        authInfos.push(authenticateInfo as string)
+        authInfos.push(authenticateInfo as string);
       }
       // Process each authentication string
       for (let i = 0; i < authInfos.length; ++i) {
@@ -2026,10 +2026,10 @@ export namespace rcp {
       if (response.headers['www-authenticate'] !== undefined &&
           response.request?.configuration?.security?.challenge !== undefined &&
           response.request?.configuration?.security?.challenge !== null) {
-        const authChallengeInfo : AuthenticationChallengeInfo[] = 
+        const authChallengeInfo : AuthenticationChallengeInfo[] =
           AuthenticateParser.parse(response.headers['www-authenticate']);
         authChallengeCount++;
-        const authCredential = 
+        const authCredential =
           response.request?.configuration?.security?.challenge(authChallengeInfo, response, authChallengeCount);
         if (authCredential === null || authCredential === undefined) {
           return promise;
@@ -2566,7 +2566,7 @@ export namespace rcp {
           ++g_transferId;
           writeEvent(httpTransferId, 0, 0, httpBeginTime, undefined, 'httpVersionSelectCallback', httpVersionToSelect);
         }
-        delete this.requests[fetchId];
+        Reflect.deleteProperty(this.requests, fetchId);
       }
     }
 
@@ -2703,7 +2703,7 @@ export namespace rcp {
       for (let k in this.requests) {
         if (requestToCancel.id === this.requests[k].id) {
           nativeRcp.cancelRequestForSession(this, requestToCancel);
-          delete this.requests[k];
+          Reflect.deleteProperty(this.requests, k);
           const onCanceled =
             requestToCancel.configuration?.tracing?.httpEventsHandler?.onCanceled ??
             this.configuration?.requestConfiguration?.tracing?.httpEventsHandler?.onCanceled;
@@ -2734,17 +2734,19 @@ export namespace rcp {
         if (onCanceled) {
           onCanceled(this.requests[k]);
         }
-        delete this.requests[k];
+        Reflect.deleteProperty(this.requests, k);
       }
     }
 
     cancel(requestToCancel?: Request | Request[]): void {
       try {
         if (!requestToCancel) {
-          return this.cancelAllRequest();
+          this.cancelAllRequest();
+          return;
         }
         if (requestToCancel instanceof Request) {
-          return this.cancelSingleRequest(requestToCancel);
+          this.cancelSingleRequest(requestToCancel);
+          return;
         }
         if (Array.isArray(requestToCancel)) {
           requestToCancel.forEach((requestToCancel) => this.cancelSingleRequest(requestToCancel));
@@ -2762,7 +2764,7 @@ export namespace rcp {
       if (this.closed) {
         return;
       }
-      delete sessions[this.id];
+      Reflect.deleteProperty(sessions, this.id);
       const keys = Object.keys(sessions);
       logi('session list: ' + JSON.stringify(keys) + ' after close: ' + this.id);
       this.cancelAllRequest();
