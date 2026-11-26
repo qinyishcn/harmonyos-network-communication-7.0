@@ -1,5 +1,7 @@
 # RCP QUIC 源码导读
 
+协议数据结构、包头、多流调度、拥塞窗口和发包节奏见 [RCP QUIC 协议与实现详解](PROTOCOL.zh-CN.md)。
+
 本文对应 `communication_network_communication` 仓库的 `7.0-release` 分支，上游提交为 `aa5d7567ea4c38221a6c9bf4ba7b823f3d77d811`。仓库包含 Remote Communication Kit 的 RCP 和 URPC。本目录实现 RCP 的原生 QUIC 客户端接口及其 EAT 传输层。组件总览见[仓库原有 README](../../../../README.md)。[上游 QUIC 目录](https://gitcode.com/harmonyos-sdk-for-openharmony/communication_network_communication/tree/7.0-release/rcp/frameworks/c/quic)
 
 ## 接口与调用路径
@@ -23,7 +25,7 @@
 | 流状态、发送缓冲与接收重组 | [`stream.c`](eat/src/core/stream/stream.c)、[`stream_send_buffer.c`](eat/src/core/stream/stream_send_buffer.c)、[`stream_receive_buffer.c`](eat/src/core/stream/stream_receive_buffer.c) |
 | TLS、证书和底层 I/O | [`crypto.c`](eat/src/core/generic/crypto.c)、[`quic_certificate.cpp`](quic_certificate.cpp)、[`io_ops.c`](eat/src/io_framework/io_ops.c)、[`huio_datapath_epoll.c`](eat/src/io_framework/huio/datapath/epoll/huio_datapath_epoll.c) |
 
-EAT 同时编译 CUBIC 和 BBR，默认配置是 CUBIC。拥塞算法由 EAT 内部的 `EAT_Config.ccAlgorithm` 选择，RCP 的 `HMS_Rcp_QuicConnSetOpt` 则提供 DNS、TLS 和部分传输参数等选项。[EAT 默认值](eat/src/core/defines.h) · [EAT 算法分派](eat/src/core/congestion_control/congestion_sender.c) · [RCP 选项实现](quic_eat_setopt.cpp)
+EAT 同时编译 CUBIC 和 BBR。通用 EAT 配置默认是 CUBIC，RCP 的 `QuicConnectionContext` 在初始化时覆盖为 BBR，因此 `HMS_Rcp_Quic*` 连接实际使用 BBR。对外的 `HMS_Rcp_QuicConnSetOpt` 提供 DNS、TLS 和部分传输参数等选项。[EAT 默认值](eat/src/core/defines.h) · [RCP 连接初始化](quic_eat_setopt.h#L97) · [EAT 算法分派](eat/src/core/congestion_control/congestion_sender.c) · [RCP 选项实现](quic_eat_setopt.cpp)
 
 ## 构建与验证
 
