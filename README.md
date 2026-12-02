@@ -1,5 +1,7 @@
 # remote_communication
 
+RCP QUIC 的 ACK 到发包全景图、源码公式和算例见[拥塞窗口与 Pacing 计算报告](rcp/frameworks/c/quic/CWND-PACING.zh-CN.md)。
+
 #### 简介
 
 Remote Communication Kit提供远场通信能力，当前包括RCP场景化HTTP协议栈和URPC远程过程调用库。它为应用提供了封装好的 NAPI 接口，让应用能够便捷、快速地向服务器发起基于 HTTP 协议的数据请求。

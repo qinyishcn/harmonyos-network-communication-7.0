@@ -2,6 +2,8 @@
 
 协议数据结构、包头、多流调度、拥塞窗口和发包节奏见 [RCP QUIC 协议与实现详解](PROTOCOL.zh-CN.md)。
 
+[拥塞窗口与 Pacing 计算报告](CWND-PACING.zh-CN.md)给出了 ACK 到发包的全景图，以及 BBR、CUBIC 和公用 pacer 的逐步算例。
+
 本文对应 `communication_network_communication` 仓库的 `7.0-release` 分支，上游提交为 `aa5d7567ea4c38221a6c9bf4ba7b823f3d77d811`。仓库包含 Remote Communication Kit 的 RCP 和 URPC。本目录实现 RCP 的原生 QUIC 客户端接口及其 EAT 传输层。组件总览见[仓库原有 README](../../../../README.md)。[上游 QUIC 目录](https://gitcode.com/harmonyos-sdk-for-openharmony/communication_network_communication/tree/7.0-release/rcp/frameworks/c/quic)
 
 ## 接口与调用路径
